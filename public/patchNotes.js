@@ -8,6 +8,15 @@
 
 const PATCH_NOTES = [
     {
+        version: "v1.7.8",
+        date: "2026-11-30",
+        title: "포인트 변동 내역 호버 팝오버 잘림 현상 수정 (전역 고정 레이어 적용)",
+        isLatest: true,
+        changes: [
+            { type: "fix", text: "기여점수·엔젤포인트·시즌포인트·랭킹포인트 호버 팝오버가 상단 프로필 박스 영역에 의해 잘리던 문제를 body 기준 fixed 위치 계산으로 수정" }
+        ]
+    },
+    {
         version: "v1.7.7",
         date: "2026-11-30",
         title: "GitHub Gist 공용 DB 연동 지원 (배포 서버 재시작 시에도 포인트·올마스터 이력 영구 보존)",

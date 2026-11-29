@@ -1173,6 +1173,17 @@ function buildPointHistoryInfo(pointHistory, fieldKey, label, currentVal, curren
     return { titleText: titleLines.join('\n'), popoverHtml };
 }
 
+function _getGlobalPointHistoryPopover() {
+    let pop = document.getElementById('global-point-history-popover');
+    if (!pop) {
+        pop = document.createElement('div');
+        pop.id = 'global-point-history-popover';
+        pop.className = 'point-history-popover';
+        document.body.appendChild(pop);
+    }
+    return pop;
+}
+
 function applyPointHistoryTooltips(pointHistory, data, currentVer) {
     const targets = [
         { elId: 'stat-special-point', key: 'SPECIAL_POINT', label: '기여점수', val: data.SPECIAL_POINT || 0 },
@@ -1189,15 +1200,33 @@ function applyPointHistoryTooltips(pointHistory, data, currentVer) {
 
         const info = buildPointHistoryInfo(pointHistory, t.key, t.label, t.val, currentVer);
         card.classList.add('has-point-history');
-        card.title = info.titleText;
+        card.removeAttribute('title');
+        card._pointHistoryHtml = info.popoverHtml;
 
-        let pop = card.querySelector('.point-history-popover');
-        if (!pop) {
-            pop = document.createElement('div');
-            pop.className = 'point-history-popover';
-            card.appendChild(pop);
+        if (!card._pointHistoryBound) {
+            card._pointHistoryBound = true;
+            card.addEventListener('mouseenter', () => {
+                const pop = _getGlobalPointHistoryPopover();
+                pop.innerHTML = card._pointHistoryHtml || '';
+                pop.classList.add('visible');
+                const rect = card.getBoundingClientRect();
+                const popRect = pop.getBoundingClientRect();
+                let left = rect.left;
+                if (left + popRect.width > window.innerWidth - 10) {
+                    left = Math.max(10, window.innerWidth - popRect.width - 10);
+                }
+                let top = rect.bottom + 6;
+                if (top + popRect.height > window.innerHeight - 10) {
+                    top = Math.max(10, rect.top - popRect.height - 6);
+                }
+                pop.style.left = `${left}px`;
+                pop.style.top = `${top}px`;
+            });
+            card.addEventListener('mouseleave', () => {
+                const pop = document.getElementById('global-point-history-popover');
+                if (pop) pop.classList.remove('visible');
+            });
         }
-        pop.innerHTML = info.popoverHtml;
     });
 }
 
