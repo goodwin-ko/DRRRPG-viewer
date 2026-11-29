@@ -3377,11 +3377,17 @@ function processData(result) {
     const totalBD = chars.reduce((s, c) => s + (c.blueDiamonds || 0), 0);
     let spPoint = parseInt(data.SPECIAL_POINT || 0);
     let ap = parseInt(data.AP || 0);
+    let seasonPt = parseInt(data.SP || 0);
+    let rankPt = parseInt(data.RANK_POINT || 0);
 
     return {
-        chars, ttType, gradeName, totalBD, spPoint, ap,
+        chars, ttType, gradeName, totalBD, spPoint, ap, seasonPt, rankPt,
         saveDate: formatKoreanDate(result.latest_date),
-        nicName: result.nicName
+        nicName: result.nicName,
+        latest_map_version: result.latest_map_version || 'V21',
+        user_map_version: result.user_map_version || result.latest_map_version || 'V21',
+        allmax_history: result.allmax_history || {},
+        point_history: result.point_history || { versions: {}, changes: [] }
     };
 }
 
@@ -3715,7 +3721,7 @@ function renderBagCard(c) {
 const multiUserDataStore = {};
 
 function renderPanel(panelEl, processed) {
-    const { chars, gradeName, totalBD, spPoint, ap, saveDate, nicName } = processed;
+    const { chars, gradeName, totalBD, spPoint, ap, seasonPt, rankPt, saveDate, nicName } = processed;
 
     // Cache processed data & characters in global store
     multiUserDataStore[nicName.toLowerCase()] = processed;
@@ -3727,11 +3733,11 @@ function renderPanel(panelEl, processed) {
 
     const isPinned = pinnedIds[nicName.toLowerCase()] === true;
 
-    const latestVer = result.latest_map_version || 'V21';
-    const userVer = result.user_map_version || latestVer;
+    const latestVer = processed.latest_map_version || 'V21';
+    const userVer = processed.user_map_version || latestVer;
     const allMaxChars = chars.filter(c => getMasteryInfo(c).isAllMaxed);
     const isAllCharsMax = chars.length > 0 && allMaxChars.length >= chars.length;
-    const mergedAllMaxVers = Object.assign({}, result.allmax_history || {});
+    const mergedAllMaxVers = Object.assign({}, processed.allmax_history || {});
     if (isAllCharsMax) {
         mergedAllMaxVers[userVer.toUpperCase()] = {
             count: allMaxChars.length,
@@ -3787,11 +3793,46 @@ function renderPanel(panelEl, processed) {
             <button class="panel-close-btn" onclick="removePanel('${nicName}')" title="제거">×</button>
         </div>`;
 
+    const ph = processed.point_history || { versions: {}, changes: [] };
+    const buildMultiPtTitle = (fieldKey, label, curVal) => {
+        const vers = ph.versions || {};
+        const chgs = Array.isArray(ph.changes) ? ph.changes : [];
+        const curNum = parseInt(curVal) || 0;
+        const verKeys = Object.keys(vers).sort((a, b) => (parseInt(a.replace(/\D/g, ''), 10) || 0) - (parseInt(b.replace(/\D/g, ''), 10) || 0));
+        if (!verKeys.includes(userVer.toUpperCase())) verKeys.push(userVer.toUpperCase());
+        let prevV = null;
+        const lines = [`[${label}] 현재: ${fmt(curNum)}`, '— 버전별 누적 —'];
+        verKeys.forEach(v => {
+            const val = vers[v] ? (parseInt(vers[v][fieldKey]) || 0) : curNum;
+            const d = prevV !== null ? (val - prevV) : null;
+            prevV = val;
+            lines.push(`${v}: ${fmt(val)}${d !== null && d !== 0 ? ` (${d > 0 ? '+' : ''}${fmt(d)})` : ''}`);
+        });
+        const fChgs = [];
+        let prevC = null;
+        chgs.forEach(c => {
+            const v = parseInt(c[fieldKey]) || 0;
+            if (prevC === null || v !== prevC) {
+                fChgs.push({ version: c.version || userVer, date: c.date || '', val: v, d: prevC !== null ? (v - prevC) : null });
+                prevC = v;
+            }
+        });
+        if (fChgs.length > 1) {
+            lines.push('— 최근 변동 —');
+            fChgs.slice(-5).reverse().forEach(c => {
+                lines.push(`${c.version} (${c.date}): ${fmt(c.val)}${c.d !== null && c.d !== 0 ? ` (${c.d > 0 ? '+' : ''}${fmt(c.d)})` : ''}`);
+            });
+        }
+        return lines.join('&#10;').replace(/"/g, '&quot;');
+    };
+
     const summaryEl = panelEl.querySelector('.user-summary-bar');
     summaryEl.innerHTML = `
         <div class="summary-item">💎 <span class="sval cyan">${fmt(totalBD)}</span></div>
-        <div class="summary-item">✨ SP <span class="sval gold">${fmt(spPoint)}</span></div>
-        <div class="summary-item">👼 AP <span class="sval">${fmt(ap)}</span></div>`;
+        <div class="summary-item" style="cursor:help;" title="${buildMultiPtTitle('SPECIAL_POINT', '기여점수', spPoint)}">✨ 기여 <span class="sval gold">${fmt(spPoint)}</span></div>
+        <div class="summary-item" style="cursor:help;" title="${buildMultiPtTitle('AP', '엔젤포인트', ap)}">👼 AP <span class="sval">${fmt(ap)}</span></div>
+        <div class="summary-item" style="cursor:help;" title="${buildMultiPtTitle('SP', '시즌포인트', seasonPt || 0)}">📅 시즌 <span class="sval">${fmt(seasonPt || 0)}</span></div>
+        <div class="summary-item" style="cursor:help;" title="${buildMultiPtTitle('RANK_POINT', '랭킹포인트', rankPt || 0)}">🏆 랭P <span class="sval">${fmt(rankPt || 0)}</span></div>`;
 
     const saveDateEl = panelEl.querySelector('.save-date-row');
     saveDateEl.innerHTML = `최근저장: <span>${saveDate}</span>`;
@@ -4462,6 +4503,6 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<script src="patchNotes.js?v=1.7.5"></script>
+<script src="patchNotes.js?v=1.7.6"></script>
 </body>
 </html>

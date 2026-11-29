@@ -1095,6 +1095,112 @@ function syncUserAllMaxHistory(nicName, userVer, latestVer, characters, serverVe
     return mergedVersions;
 }
 
+function buildPointHistoryInfo(pointHistory, fieldKey, label, currentVal, currentVer) {
+    const versionsObj = (pointHistory && pointHistory.versions) ? pointHistory.versions : {};
+    const changesArr = (pointHistory && Array.isArray(pointHistory.changes)) ? pointHistory.changes : [];
+    const curNum = parseInt(currentVal) || 0;
+    const curVerUpper = (currentVer || 'V21').toUpperCase();
+
+    const verKeys = Object.keys(versionsObj)
+        .sort((a, b) => (parseInt(a.replace(/\D/g, ''), 10) || 0) - (parseInt(b.replace(/\D/g, ''), 10) || 0));
+    if (!verKeys.includes(curVerUpper)) verKeys.push(curVerUpper);
+
+    let prevVerVal = null;
+    const verRows = verKeys.map(v => {
+        const entry = versionsObj[v];
+        const val = (v === curVerUpper && entry === undefined) ? curNum : (parseInt(entry && entry[fieldKey]) || 0);
+        const delta = prevVerVal !== null ? (val - prevVerVal) : null;
+        prevVerVal = val;
+        return { version: v, val, delta, updated_at: entry ? entry.updated_at : '' };
+    });
+
+    // 최근 값 변동 이력 (해당 필드 값이 이전 기록과 달라진 시점만 추출)
+    const fieldChanges = [];
+    let prevChVal = null;
+    changesArr.forEach(ch => {
+        const v = parseInt(ch[fieldKey]) || 0;
+        if (prevChVal === null || v !== prevChVal) {
+            fieldChanges.push({
+                version: ch.version || curVerUpper,
+                date: ch.date || '',
+                val: v,
+                delta: prevChVal !== null ? (v - prevChVal) : null
+            });
+            prevChVal = v;
+        }
+    });
+    const recentChanges = fieldChanges.slice(-5).reverse();
+
+    const titleLines = [`[${label}] 현재: ${formatNumber(curNum)}`];
+    if (verRows.length > 0) {
+        titleLines.push('— 버전별 누적 —');
+        verRows.forEach(r => {
+            const dStr = r.delta !== null && r.delta !== 0 ? ` (${r.delta > 0 ? '+' : ''}${formatNumber(r.delta)})` : '';
+            titleLines.push(`${r.version}: ${formatNumber(r.val)}${dStr}`);
+        });
+    }
+    if (recentChanges.length > 1) {
+        titleLines.push('— 최근 변동 —');
+        recentChanges.forEach(c => {
+            const dStr = c.delta !== null && c.delta !== 0 ? ` (${c.delta > 0 ? '+' : ''}${formatNumber(c.delta)})` : '';
+            titleLines.push(`${c.version} (${c.date}): ${formatNumber(c.val)}${dStr}`);
+        });
+    }
+
+    const verRowsHtml = verRows.map(r => {
+        const dHtml = (r.delta !== null && r.delta !== 0)
+            ? `<span class="${r.delta > 0 ? 'ph-delta-pos' : 'ph-delta-neg'}">${r.delta > 0 ? '+' : ''}${formatNumber(r.delta)}</span>`
+            : '';
+        return `<div class="ph-row"><span class="ph-ver">${r.version}</span><span class="ph-val">${formatNumber(r.val)}${dHtml}</span></div>`;
+    }).join('');
+
+    const changesHtml = recentChanges.length > 1
+        ? `<div class="ph-section-label">최근 변동 내역</div>` + recentChanges.map(c => {
+            const dHtml = (c.delta !== null && c.delta !== 0)
+                ? `<span class="${c.delta > 0 ? 'ph-delta-pos' : 'ph-delta-neg'}">${c.delta > 0 ? '+' : ''}${formatNumber(c.delta)}</span>`
+                : '';
+            return `<div class="ph-row"><span style="color:var(--text-muted);">${c.version} ${c.date}</span><span class="ph-val">${formatNumber(c.val)}${dHtml}</span></div>`;
+        }).join('')
+        : '';
+
+    const popoverHtml = `
+        <div class="ph-title">${label} 누적 / 변동 내역</div>
+        <div class="ph-section-label">버전별 기록</div>
+        ${verRowsHtml}
+        ${changesHtml}
+    `;
+
+    return { titleText: titleLines.join('\n'), popoverHtml };
+}
+
+function applyPointHistoryTooltips(pointHistory, data, currentVer) {
+    const targets = [
+        { elId: 'stat-special-point', key: 'SPECIAL_POINT', label: '기여점수', val: data.SPECIAL_POINT || 0 },
+        { elId: 'stat-angel-point', key: 'AP', label: '엔젤포인트', val: data.AP || 0 },
+        { elId: 'stat-season-point', key: 'SP', label: '시즌포인트', val: data.SP || 0 },
+        { elId: 'stat-rank-point', key: 'RANK_POINT', label: '랭킹 포인트', val: data.RANK_POINT || 0 }
+    ];
+
+    targets.forEach(t => {
+        const valEl = document.getElementById(t.elId);
+        if (!valEl) return;
+        const card = valEl.closest('.stat-card');
+        if (!card) return;
+
+        const info = buildPointHistoryInfo(pointHistory, t.key, t.label, t.val, currentVer);
+        card.classList.add('has-point-history');
+        card.title = info.titleText;
+
+        let pop = card.querySelector('.point-history-popover');
+        if (!pop) {
+            pop = document.createElement('div');
+            pop.className = 'point-history-popover';
+            card.appendChild(pop);
+        }
+        pop.innerHTML = info.popoverHtml;
+    });
+}
+
 function getBorderTagHtml(mastery) {
     if (!mastery || mastery.count < 1) return '';
     const starText = mastery.isAllMaxed ? '★올맥스★' : '★'.repeat(mastery.count);
@@ -1946,6 +2052,7 @@ async function fetchAndRenderLogs(nicName) {
         document.getElementById('stat-rank-score').textContent = formatNumber(rankScore);
         document.getElementById('stat-season-point').textContent = formatNumber(data.SP || 0);
         document.getElementById('stat-rank-point').textContent = formatNumber(data.RANK_POINT || 0);
+        applyPointHistoryTooltips(result.point_history || {}, data, result.user_map_version || result.latest_map_version || 'V21');
         // 블루다이아는 아래 캐릭터 데이터 복원 후 합산하여 대입함
 
         // Calculate Link Points

@@ -572,6 +572,48 @@ def get_logs():
 
             user_allmax_versions = allmax_hist.get(nicName.lower(), {}).get("versions", {})
 
+            # 4대 포인트(기여점수, 엔젤포인트, 시즌포인트, 랭킹포인트) 버전별/변동 이력 기록
+            point_hist_all = meta_cache.get("point_history")
+            if not isinstance(point_hist_all, dict):
+                point_hist_all = {}
+            nic_key = nicName.lower()
+            user_ph = point_hist_all.get(nic_key)
+            if not isinstance(user_ph, dict):
+                user_ph = {"versions": {}, "changes": []}
+            ph_versions = user_ph.get("versions") if isinstance(user_ph.get("versions"), dict) else {}
+            ph_changes = user_ph.get("changes") if isinstance(user_ph.get("changes"), list) else []
+
+            from datetime import datetime
+            now_ph = datetime.now().strftime("%Y-%m-%d %H:%M")
+            cur_pts = {
+                "SPECIAL_POINT": int(merged_data.get("SPECIAL_POINT") or 0),
+                "AP": int(merged_data.get("AP") or 0),
+                "SP": int(merged_data.get("SP") or 0),
+                "RANK_POINT": int(merged_data.get("RANK_POINT") or 0),
+            }
+            ph_versions[user_map_version] = {
+                **cur_pts,
+                "updated_at": now_ph
+            }
+            last_change = ph_changes[-1] if ph_changes else None
+            if (
+                not last_change
+                or last_change.get("version") != user_map_version
+                or any(int(last_change.get(k, -1)) != cur_pts[k] for k in cur_pts)
+            ):
+                ph_changes.append({
+                    "version": user_map_version,
+                    "date": now_ph,
+                    **cur_pts
+                })
+                if len(ph_changes) > 40:
+                    ph_changes = ph_changes[-40:]
+            user_ph = {"versions": ph_versions, "changes": ph_changes}
+            point_hist_all[nic_key] = user_ph
+            meta_cache["point_history"] = point_hist_all
+            cache["_meta"] = meta_cache
+            user_point_history = user_ph
+
             nic_cache = cache.get(nicName, {})
 
             for key in list(merged_data.keys()):
@@ -630,6 +672,7 @@ def get_logs():
             "latest_map_version": locals().get("latest_map_version", "V21"),
             "user_map_version": locals().get("user_map_version", "V21"),
             "allmax_history": locals().get("user_allmax_versions", {}),
+            "point_history": locals().get("user_point_history", {"versions": {}, "changes": []}),
             "data": merged_data
         })
         
