@@ -5,6 +5,8 @@ import re
 import json
 import os
 import datetime
+import threading
+import hashlib
 
 app = Flask(__name__, static_folder='public', static_url_path='')
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
@@ -16,24 +18,161 @@ def add_header(response):
     response.headers['Expires'] = '0'
     return response
 
-# ─── 영구 캐시: 친구 이름 / 캐릭터 각성명 ───────────────────────────
+# ─── 영구 캐시 & GitHub Gist 공용 DB 동기화 ────────────────────────────
 CACHE_FILE = os.path.join(os.path.dirname(__file__), 'friend_cache.json')
+GITHUB_TOKEN = os.environ.get('GITHUB_TOKEN', '').strip()
+GITHUB_GIST_ID = os.environ.get('GITHUB_GIST_ID', '').strip()
+GIST_META_FILENAME = os.environ.get('GIST_META_FILENAME', 'ddr_meta_history.json').strip() or 'ddr_meta_history.json'
+
+_gist_lock = threading.Lock()
+_gist_state = {"loaded": False, "last_meta_hash": None}
+
+def _gist_enabled():
+    return bool(GITHUB_TOKEN and GITHUB_GIST_ID)
+
+def _gist_headers():
+    return {
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+    }
+
+def _merge_meta(local_meta, remote_meta):
+    lm = local_meta if isinstance(local_meta, dict) else {}
+    rm = remote_meta if isinstance(remote_meta, dict) else {}
+    merged = dict(rm)
+    merged.update(lm)
+
+    # max_adventure & latest_map_version은 더 큰 값 유지
+    merged["max_adventure"] = max(int(lm.get("max_adventure") or 25000), int(rm.get("max_adventure") or 25000))
+    def _vnum(v):
+        m = re.search(r'(\d+)', str(v or ''))
+        return int(m.group(1)) if m else 21
+    merged["latest_map_version"] = f"V{max(21, _vnum(lm.get('latest_map_version')), _vnum(rm.get('latest_map_version')))}"
+
+    # allmax_history 병합
+    am = {}
+    for src in (rm.get("allmax_history"), lm.get("allmax_history")):
+        if not isinstance(src, dict):
+            continue
+        for k, entry in src.items():
+            if not isinstance(entry, dict):
+                continue
+            cur = am.setdefault(k, {"nicName": entry.get("nicName", k), "versions": {}})
+            if entry.get("nicName"):
+                cur["nicName"] = entry["nicName"]
+            for ver, vinfo in (entry.get("versions") or {}).items():
+                if isinstance(vinfo, dict):
+                    prev = cur["versions"].get(ver)
+                    if not prev or (vinfo.get("updated_at", "") >= prev.get("updated_at", "")):
+                        cur["versions"][ver] = vinfo
+    merged["allmax_history"] = am
+
+    # point_history 병합
+    ph = {}
+    for src in (rm.get("point_history"), lm.get("point_history")):
+        if not isinstance(src, dict):
+            continue
+        for k, entry in src.items():
+            if not isinstance(entry, dict):
+                continue
+            cur = ph.setdefault(k, {"versions": {}, "changes": []})
+            for ver, vinfo in (entry.get("versions") or {}).items():
+                if isinstance(vinfo, dict):
+                    prev = cur["versions"].get(ver)
+                    if not prev or (vinfo.get("updated_at", "") >= prev.get("updated_at", "")):
+                        cur["versions"][ver] = vinfo
+            seen = {
+                (c.get("version"), c.get("date"), c.get("SPECIAL_POINT"), c.get("AP"), c.get("SP"), c.get("RANK_POINT"))
+                for c in cur["changes"]
+            }
+            for c in (entry.get("changes") or []):
+                if not isinstance(c, dict):
+                    continue
+                sig = (c.get("version"), c.get("date"), c.get("SPECIAL_POINT"), c.get("AP"), c.get("SP"), c.get("RANK_POINT"))
+                if sig not in seen:
+                    seen.add(sig)
+                    cur["changes"].append(c)
+            cur["changes"].sort(key=lambda x: str(x.get("date", "")))
+            if len(cur["changes"]) > 40:
+                cur["changes"] = cur["changes"][-40:]
+    merged["point_history"] = ph
+    return merged
+
+def _pull_meta_from_gist():
+    if not _gist_enabled():
+        return None
+    try:
+        r = requests.get(f"https://api.github.com/gists/{GITHUB_GIST_ID}", headers=_gist_headers(), timeout=5)
+        if r.status_code == 200:
+            files = r.json().get("files") or {}
+            fobj = files.get(GIST_META_FILENAME)
+            if fobj and fobj.get("content"):
+                return json.loads(fobj["content"])
+    except Exception:
+        pass
+    return None
+
+def _push_meta_to_gist_async(meta_snapshot):
+    if not _gist_enabled():
+        return
+    def _worker():
+        with _gist_lock:
+            try:
+                payload = {
+                    "files": {
+                        GIST_META_FILENAME: {
+                            "content": json.dumps(meta_snapshot, ensure_ascii=False, indent=2)
+                        }
+                    }
+                }
+                requests.patch(
+                    f"https://api.github.com/gists/{GITHUB_GIST_ID}",
+                    headers=_gist_headers(),
+                    json=payload,
+                    timeout=8
+                )
+            except Exception:
+                pass
+    threading.Thread(target=_worker, daemon=True).start()
 
 def load_cache():
+    cache = {}
     if os.path.exists(CACHE_FILE):
         try:
             with open(CACHE_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except:
-            pass
-    return {}
+                cache = json.load(f)
+        except Exception:
+            cache = {}
+    if _gist_enabled() and not _gist_state["loaded"]:
+        with _gist_lock:
+            if not _gist_state["loaded"]:
+                remote_meta = _pull_meta_from_gist()
+                if isinstance(remote_meta, dict):
+                    cache["_meta"] = _merge_meta(cache.get("_meta"), remote_meta)
+                    try:
+                        with open(CACHE_FILE, 'w', encoding='utf-8') as f:
+                            json.dump(cache, f, ensure_ascii=False, indent=2)
+                    except Exception:
+                        pass
+                _gist_state["loaded"] = True
+    return cache
 
 def save_cache(cache):
     try:
         with open(CACHE_FILE, 'w', encoding='utf-8') as f:
             json.dump(cache, f, ensure_ascii=False, indent=2)
-    except:
+    except Exception:
         pass
+    if _gist_enabled() and isinstance(cache.get("_meta"), dict):
+        try:
+            meta_copy = json.loads(json.dumps(cache["_meta"], ensure_ascii=False))
+            meta_hash = hashlib.sha256(json.dumps(meta_copy, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+            if meta_hash != _gist_state["last_meta_hash"]:
+                _gist_state["last_meta_hash"] = meta_hash
+                _push_meta_to_gist_async(meta_copy)
+        except Exception:
+            pass
 # ─────────────────────────────────────────────────────────────────────
 
 LINK_NAME_MAPPING = {
@@ -697,6 +836,7 @@ def get_allmax_history():
         "success": True,
         "latest_map_version": meta_cache.get("latest_map_version", "V21"),
         "max_adventure": meta_cache.get("max_adventure", 25000),
+        "gist_sync_enabled": _gist_enabled(),
         "users": allmax_hist
     })
 

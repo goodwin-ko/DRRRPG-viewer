@@ -8,6 +8,15 @@
 
 const PATCH_NOTES = [
     {
+        version: "v1.7.7",
+        date: "2026-11-30",
+        title: "GitHub Gist 공용 DB 연동 지원 (배포 서버 재시작 시에도 포인트·올마스터 이력 영구 보존)",
+        isLatest: true,
+        changes: [
+            { type: "feat", text: "GITHUB_TOKEN 및 GITHUB_GIST_ID 환경변수 설정 시 모든 사용자가 동일한 포인트 변동·올마스터 이력을 공유·영구 보관할 수 있도록 Gist 자동 동기화 연동" }
+        ]
+    },
+    {
         version: "v1.7.6",
         date: "2026-11-30",
         title: "시즌/랭킹/엔젤/기여포인트 버전별 누적 및 변동 내역 호버 툴팁 추가 & 멀티조회 오류 수정",
