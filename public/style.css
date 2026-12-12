@@ -6312,3 +6312,774 @@ span.stat-value.stat-val-maxed {
         padding: 6px;
     }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   📅 출석체크 탭 — 우리 뷰어 전용 다크 네온 스타일
+   ═══════════════════════════════════════════════════════════════ */
+.attendance-header {
+    color: #ffd700;
+    border-left: 4px solid #ffd700;
+    padding-left: 10px;
+}
+
+.attendance-container {
+    width: 100%;
+    padding: 4px 0 16px;
+}
+
+.att-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.att-top-grid {
+    display: grid;
+    grid-template-columns: minmax(320px, 1.08fr) minmax(300px, 1fr);
+    gap: 16px;
+    align-items: stretch;
+}
+
+.att-panel {
+    background: linear-gradient(145deg, rgba(18, 11, 34, 0.96), rgba(11, 7, 22, 0.98));
+    border: 1px solid rgba(110, 82, 190, 0.42);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.att-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.att-panel-title {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 0.3px;
+}
+
+.att-cap-badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(0, 229, 255, 0.38);
+    padding: 3px 10px;
+    border-radius: 999px;
+    cursor: help;
+}
+
+/* ─── 월간 달력 ─── */
+.att-cal-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.att-cal-ym {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #ffd700;
+    text-shadow: 0 0 8px rgba(255, 215, 0, 0.35);
+}
+
+.att-cal-badge {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #00ff9d;
+    background: rgba(0, 255, 157, 0.12);
+    border: 1px solid rgba(0, 255, 157, 0.38);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.att-cal-legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.att-cal-legend .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.att-cal-legend .leg-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.att-cal-legend .leg-dot.attended {
+    background: #ffd700;
+    box-shadow: 0 0 6px rgba(255, 215, 0, 0.8);
+}
+
+.att-cal-legend .leg-dot.today {
+    background: #00e5ff;
+    box-shadow: 0 0 6px rgba(0, 229, 255, 0.8);
+}
+
+.att-cal-legend .leg-dot.missed {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.att-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+}
+
+.att-cal-dow {
+    text-align: center;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #b7aed6;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.att-cal-dow.sun { color: #ff6b7a; }
+.att-cal-dow.sat { color: #6ea8ff; }
+
+.att-cal-cell {
+    position: relative;
+    min-height: 54px;
+    border-radius: 8px;
+    padding: 5px 6px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.att-cal-cell.is-empty {
+    background: transparent;
+    border-color: transparent;
+}
+
+.att-cal-day {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #d6d0ea;
+    line-height: 1;
+}
+
+.att-cal-cell.sun .att-cal-day { color: #ff7c8a; }
+.att-cal-cell.sat .att-cal-day { color: #7db4ff; }
+
+.att-cal-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding-top: 2px;
+}
+
+/* 출석 완료 칸 */
+.att-cal-cell.is-attended {
+    background: linear-gradient(145deg, rgba(255, 215, 0, 0.16), rgba(255, 145, 0, 0.08));
+    border-color: rgba(255, 215, 0, 0.55);
+    box-shadow: inset 0 0 12px rgba(255, 215, 0, 0.12);
+}
+
+.att-cal-star {
+    font-size: 1.15rem;
+    line-height: 1;
+    color: #ffd700;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.9), 0 0 4px rgba(255, 140, 0, 0.9);
+}
+
+/* 오늘 강조 테두리 */
+.att-cal-cell.is-today {
+    border: 1.5px solid #00e5ff !important;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.35), inset 0 0 10px rgba(0, 229, 255, 0.12);
+}
+
+.att-cal-today-lbl {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    border-radius: 4px;
+    padding: 1px 5px;
+}
+
+/* 지난 미출석 칸 */
+.att-cal-cell.is-missed {
+    background: rgba(8, 5, 16, 0.72);
+    border-color: rgba(255, 255, 255, 0.04);
+}
+
+.att-cal-cell.is-missed .att-cal-day {
+    color: #6b6480;
+}
+
+.att-cal-miss-lbl {
+    font-size: 0.85rem;
+    color: #544d68;
+    font-weight: 700;
+}
+
+/* 미래 날짜 칸 */
+.att-cal-cell.is-future {
+    opacity: 0.45;
+}
+
+.att-cal-caption {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-align: right;
+    margin-top: 2px;
+}
+
+/* ─── 우측 요약 & 누적 보상 ─── */
+.att-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.att-kpi-tile {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.att-tile-label {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.att-tile-val {
+    font-size: 1.25rem;
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+.att-tile-val.val-gold { color: #ffd700; text-shadow: 0 0 8px rgba(255, 215, 0, 0.35); }
+.att-tile-val.val-cyan { color: #00e5ff; text-shadow: 0 0 8px rgba(0, 229, 255, 0.35); }
+.att-tile-val.val-green { color: #3dffa0; text-shadow: 0 0 8px rgba(61, 255, 160, 0.3); }
+.att-tile-val.val-white { color: #f2f0ff; font-size: 1.05rem; }
+
+.att-tile-sub {
+    font-size: 0.67rem;
+    color: #8c84a6;
+}
+
+.att-reward-box {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 215, 0, 0.22);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.att-reward-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #ffd700;
+}
+
+.att-reward-prog-text {
+    font-size: 0.76rem;
+    color: #00e5ff;
+}
+
+.att-reward-bar {
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.att-reward-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00e5ff, #ffd700);
+    border-radius: 999px;
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.45);
+    transition: width 0.35s ease;
+}
+
+.att-ms-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.att-ms-card {
+    border-radius: 8px;
+    padding: 8px 6px;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.03);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.att-ms-days {
+    font-size: 0.8rem;
+    font-weight: 900;
+    color: #e4dff7;
+}
+
+.att-ms-label {
+    font-size: 0.67rem;
+    color: var(--text-muted);
+    font-weight: 700;
+    word-break: keep-all;
+}
+
+.att-ms-card.status-claimed {
+    background: rgba(61, 255, 160, 0.08);
+    border-color: rgba(61, 255, 160, 0.42);
+}
+.att-ms-card.status-claimed .att-ms-days,
+.att-ms-card.status-claimed .att-ms-label {
+    color: #3dffa0;
+}
+
+.att-ms-card.status-claimable {
+    background: rgba(255, 215, 0, 0.16);
+    border-color: rgba(255, 215, 0, 0.85);
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+}
+.att-ms-card.status-claimable .att-ms-days { color: #ffd700; }
+.att-ms-card.status-claimable .att-ms-label { color: #7cfc00; }
+
+.att-auto-pill {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #00e5ff;
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.15), rgba(138, 43, 226, 0.18));
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-align: center;
+}
+
+.att-ingame-note {
+    font-size: 0.72rem;
+    color: #8c84a6;
+    text-align: right;
+    margin-top: auto;
+}
+
+/* ─── v22 보관된 출석 배너 ─── */
+.att-pending-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: linear-gradient(135deg, rgba(58, 38, 12, 0.65), rgba(28, 18, 8, 0.88));
+    border: 1px solid rgba(255, 196, 61, 0.48);
+    border-radius: 12px;
+    padding: 13px 18px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+
+.att-pend-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.att-pend-icon {
+    font-size: 1.55rem;
+}
+
+.att-pend-label {
+    font-size: 0.72rem;
+    color: #ffd479;
+    font-weight: 700;
+}
+
+.att-pend-total {
+    font-size: 1.15rem;
+    font-weight: 900;
+    color: #ffd700;
+    line-height: 1.15;
+}
+
+.att-pend-desc {
+    flex: 1;
+    font-size: 0.77rem;
+    color: #e6d8bd;
+    line-height: 1.45;
+}
+
+.att-pend-cap {
+    color: #ffd479;
+    font-weight: 700;
+    margin-left: 4px;
+}
+
+.att-pend-right {
+    flex-shrink: 0;
+}
+
+.att-pend-chars {
+    display: inline-block;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #ffd700;
+    background: rgba(255, 215, 0, 0.14);
+    border: 1px solid rgba(255, 215, 0, 0.45);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+/* ─── 하단 캐릭터별 출석 현황 ─── */
+.att-chars-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.att-chars-title-wrap {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.att-chars-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 900;
+    color: #fff;
+}
+
+.att-chars-sub {
+    font-size: 0.73rem;
+    color: var(--text-muted);
+}
+
+.att-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.att-filter-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #d0c8e8;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.att-filter-btn b {
+    margin-left: 3px;
+    color: #fff;
+}
+
+.att-filter-btn:hover {
+    border-color: rgba(0, 229, 255, 0.6);
+    background: rgba(0, 229, 255, 0.12);
+}
+
+.att-filter-btn.active {
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.25), rgba(138, 43, 226, 0.28));
+    border-color: #00e5ff;
+    color: #fff;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.28);
+}
+
+.att-char-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.att-char-row {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 11px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(110, 82, 190, 0.3);
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    min-width: 0;
+}
+
+.att-char-row:hover {
+    transform: translateY(-2px);
+    border-color: rgba(0, 229, 255, 0.65);
+    background: rgba(0, 229, 255, 0.06);
+}
+
+.att-char-row.state-full {
+    border-color: rgba(255, 77, 106, 0.72);
+    background: linear-gradient(145deg, rgba(65, 16, 28, 0.55), rgba(24, 10, 24, 0.85));
+}
+
+.att-char-row.state-done {
+    border-color: rgba(61, 255, 160, 0.28);
+    background: rgba(18, 36, 30, 0.32);
+}
+
+.att-char-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.att-char-avatar {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 215, 0, 0.4);
+}
+
+.att-char-avatar img {
+    margin: 0 !important;
+    width: 36px !important;
+    height: 36px !important;
+    border: none !important;
+}
+
+.att-avatar-fallback {
+    font-size: 0.95rem;
+    font-weight: 900;
+    color: #ffd700;
+}
+
+.att-char-ident {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.att-char-name {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.att-char-row.state-done .att-char-name {
+    color: #3dffa0;
+}
+
+.att-char-meta {
+    font-size: 0.69rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.att-char-bar-wrap {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.att-char-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.3s ease;
+}
+
+.att-char-bar-fill.bar-normal {
+    background: linear-gradient(90deg, #00e5ff, #ffd700);
+}
+
+.att-char-bar-fill.bar-warn {
+    background: linear-gradient(90deg, #ffaa00, #ff5e3a);
+}
+
+.att-char-bar-fill.bar-full {
+    background: linear-gradient(90deg, #ff3b5c, #ff7a6e);
+    box-shadow: 0 0 8px rgba(255, 59, 92, 0.65);
+}
+
+.att-char-bar-fill.bar-done {
+    background: #3dffa0;
+}
+
+.att-char-pills {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.att-stored-pill {
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: #ffd700;
+    background: rgba(255, 196, 61, 0.16);
+    border: 1px solid rgba(255, 196, 61, 0.55);
+    border-radius: 999px;
+    padding: 1px 7px;
+}
+
+.att-stored-pill.is-max {
+    color: #ff9d47;
+    border-color: rgba(255, 136, 48, 0.85);
+}
+
+.att-char-status {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.att-status-main {
+    font-size: 0.78rem;
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+.att-status-main.is-full { color: #ff6b7a; }
+.att-status-main.is-normal { color: #ffd700; }
+.att-status-main.is-norecord { color: #b7aed6; }
+.att-status-main.is-done { color: #3dffa0; }
+
+.att-status-sub {
+    font-size: 0.66rem;
+    color: var(--text-muted);
+}
+
+.att-empty-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 28px 12px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+/* 반응형 (모바일/태블릿) */
+@media (max-width: 1280px) {
+    .att-char-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 960px) {
+    .att-top-grid {
+        grid-template-columns: 1fr;
+    }
+    .att-char-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .att-pending-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+}
+
+@media (max-width: 680px) {
+    .att-char-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .att-cal-cell {
+        min-height: 44px;
+        padding: 4px;
+    }
+    .att-ms-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+
+/* ─── 캐릭터 카드 하단 보조 정보 (서포터 / 피규어 / 배낭이름) ─── */
+.char-aux-block {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.74rem;
+}
+
+.char-aux-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.char-aux-row .stat-label {
+    flex-shrink: 0;
+}
+
+.val-supporter {
+    color: #7ee8ff;
+    font-weight: 700;
+}
+
+.val-figure {
+    color: #ffd479;
+    font-weight: 700;
+}
+
+.val-bagname {
+    color: #d6b8ff;
+    font-weight: 700;
+}

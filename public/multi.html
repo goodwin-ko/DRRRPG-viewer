@@ -2182,6 +2182,28 @@
             font-weight: 800 !important;
             text-shadow: 0 0 6px rgba(0, 229, 255, 0.7) !important;
         }
+        .char-aux-block {
+            margin-top: 5px;
+            padding-top: 5px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.12);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            font-size: 0.72rem;
+        }
+        .char-aux-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            line-height: 1.3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .char-aux-row .stat-label { flex-shrink: 0; }
+        .val-supporter { color: #7ee8ff; font-weight: 700; }
+        .val-figure { color: #ffd479; font-weight: 700; }
+        .val-bagname { color: #d6b8ff; font-weight: 700; }
     </style>
     <script src="heroIcons.js?v=1.6.6"></script>
 </head>
@@ -2238,10 +2260,13 @@
     <div class="multi-sort-controls" id="multi-sort-controls">
         <span class="sort-title">정렬:</span>
         <button type="button" class="sort-btn active" data-sort="save" onclick="applyMultiSort('save')">저장순</button>
+        <button type="button" class="sort-btn" data-sort="default" onclick="applyMultiSort('default')">기본순</button>
         <button type="button" class="sort-btn" data-sort="adv" onclick="applyMultiSort('adv')">모험 낮은순</button>
         <button type="button" class="sort-btn" data-sort="level" onclick="applyMultiSort('level')">레벨 낮은순</button>
         <button type="button" class="sort-btn" data-sort="cp" onclick="applyMultiSort('cp')">투력 낮은순</button>
         <button type="button" class="sort-btn" data-sort="limit" onclick="applyMultiSort('limit')">극한 낮은순</button>
+        <button type="button" class="sort-btn" data-sort="speed" onclick="applyMultiSort('speed')">공속 낮은순</button>
+        <button type="button" class="sort-btn" data-sort="attend" onclick="applyMultiSort('attend')">출석 급한순</button>
     </div>
 
     <!-- 배낭현황 오른쪽 인라인 검색창 (배낭현황 탭 활성화 시 오른쪽에 나란히 표시) -->
@@ -2970,59 +2995,147 @@ function decodeSaveCode(base64Str) {
     }
 }
 
-// DATA1과 DATA2 배열을 크로스 체크하여 친구 이름을 특정하는 마스터 판정 함수
-function identifyFriendCharacter(data1Code, data2Code) {
+// 보조 캐릭터 ID 매핑 테이블 (DATA1[38] 친구 / DATA1[56] 서포터 / DATA2[91] 피규어 / DATA2[13] 배낭)
+const FRIEND_ID_MAPPING = {
+    6: '나쁜 런치',
+    11: '미이라',
+    16: '황소Lv1',
+    17: '황소Lv2',
+    28: '자봉(변신)',
+    29: '리쿰',
+    30: '캡틴 기뉴',
+    41: '초사이어인 - 라데츠',
+    42: '셀 2단계',
+    43: '셀 완전체',
+    52: '마인부우(악)',
+    53: '마인부우(선)',
+    54: '슈퍼 부우',
+    65: '초사이어인 - 손오반',
+    66: '초사이어인 - 미래 트랭크스',
+    67: '키드 부우',
+    78: '메탈 쿠우라',
+    87: '초사이어인 - 손오천',
+    89: '인조인간 슈퍼 13호',
+    100: '힐데건',
+    103: '마인부우(약해진)',
+    112: '쟈넨바',
+    113: '쟈넨바[변신]',
+    114: '슈퍼 쟈넨바',
+    117: '셀 완전체(약해진)',
+    118: '보자크 - 노멀',
+    119: '보자크 - 풀파워',
+    120: '오천크스 - 노멀',
+    121: '오천크스 - 초사이어인',
+    122: '오천크스 - 초사이어인3',
+    123: '키드부우(약해진)',
+    124: '메탈 쿠우라(약해진)',
+    125: '오지터 - 노멀',
+    126: '오지터 - 초싸1',
+    127: '오지터 - 초싸2',
+    128: '오지터 - 초싸3',
+    129: '베지트',
+    130: '초싸1 베지트'
+};
+
+const SUPPORTER_ID_MAPPING = {
+    5: '익룡',
+    6: '늑대개',
+    8: '프리져 - 1단계',
+    11: '프리져 - 2단계',
+    12: '프리져 - 3단계',
+    13: '프리져 - 4단계',
+    14: '프리져 - 5단계',
+    25: '마이',
+    30: '부르마',
+    51: '쿠우라 - 1단계',
+    54: '쿠우라 - 4단계',
+    64: '힐데건 - 1단계',
+    66: '오천크스 - 2단계',
+    71: '오지터 - 1단계',
+    72: '오지터 - 2단계',
+    73: '오지터 - 3단계',
+    74: '베지트'
+};
+
+const FIGURE_ID_MAPPING = {
+    1: 'No.10 캐터피',
+    6: 'No.??? 아머드 뮤츠',
+    8: 'No.146 파이어',
+    9: 'No.145 썬더',
+    10: 'No.143 잠만보',
+    17: 'No.487 기라티나',
+    18: 'No.493 아르세우스'
+};
+
+const BAG_SKIN_ID_MAPPING = {
+    1: '배낭 (기본형)',
+    11: '배낭 (보더 콜리)',
+    12: '배낭 (분홍 여우)',
+    14: '배낭 (코끼리)',
+    16: '배낭 (분홍여우 성체)',
+    17: '배낭 (현무)',
+    18: '배낭 (주작)',
+    22: '배낭 (블루 드래곤)',
+    27: '배낭 (홍염검 판다)',
+    31: '배낭 (메탈 드래곤)',
+    34: '배낭 (2025년 미믹)',
+    37: '배낭 (좀비 워리어)',
+    38: '배낭 (데몬 메이지)',
+    39: '배낭 (데몬 마왕)',
+    41: '배낭 (은하계 요정 Lv1)'
+};
+
+function getSupporterName(id) {
+    const n = parseInt(id) || 0;
+    if (n <= 0) return '-';
+    return SUPPORTER_ID_MAPPING[n] || `서포터 #${n}`;
+}
+
+function getFigureName(id) {
+    const n = parseInt(id) || 0;
+    if (n <= 0) return '-';
+    return FIGURE_ID_MAPPING[n] || `피규어 #${n}`;
+}
+
+function getBagSkinName(id) {
+    const n = parseInt(id) || 0;
+    if (n <= 0) return '-';
+    return BAG_SKIN_ID_MAPPING[n] || `배낭 #${n}`;
+}
+
+// DATA1[38] 친구 ID 직접 매핑 + 서버 캐시/폴백 통합 판정 함수
+function identifyFriendCharacter(data1Code, data2Code, serverCachedName = '') {
     const d1 = decodeSaveCode(data1Code);
     const d2 = decodeSaveCode(data2Code);
     
-    if (!d1 || !d2) return "친구";
+    if (!d1 || !d2) return serverCachedName || "친구";
 
-    // 1. 친구 슬롯 ID (Index 95) 추출
-    const friendSlot = d1.length > 95 ? Number(d1[95]) || 0 : 0;
-    if (friendSlot <= 0) {
-        return "친구"; // 친구가 장착되지 않은 경우
+    const friendUnitId = d1.length > 38 ? (Number(d1[38]) || 0) : 0;
+    if (friendUnitId > 0 && FRIEND_ID_MAPPING[friendUnitId]) {
+        return FRIEND_ID_MAPPING[friendUnitId];
     }
 
-    // [예외 매핑] 우마왕(51번 슬롯)은 인게임 한글 번역명인 "황소"로 표시
-    if (friendSlot === 51) {
-        return "황소";
+    if (serverCachedName) {
+        return serverCachedName;
     }
 
-    // 2. DATA2 구조 기반의 특수 친구 마스터 키(1363) 포함 여부 검사
     const has1363 = d2.slice(12, 25).some(val => {
         const vStr = String(val);
         return vStr === "1363" || vStr.includes("13;6");
     });
 
-    // 3. 특수 친구 상태(1363 활성화)라면 이름 뒤에 '(약해진)' 접미사 부여
     if (has1363) {
-        // 친구 스탯 영역(인덱스 52, 53, 54)의 최대값이 100만 이상이면 무조건 "메탈 쿠우라(약해진)"
         const fStr = d1.length > 52 ? Number(d1[52]) || 0 : 0;
         const fAgi = d1.length > 53 ? Number(d1[53]) || 0 : 0;
         const fInt = d1.length > 54 ? Number(d1[54]) || 0 : 0;
         const maxStat = Math.max(fStr, fAgi, fInt);
-
-        if (maxStat >= 1000000) {
-            return "메탈 쿠우라(약해진)";
-        }
-
-        // 특별히 키드부우 예외가 필요한 경우 치환 처리
+        if (maxStat >= 1000000) return "메탈 쿠우라(약해진)";
         const has1460 = d2.slice(12, 25).some(val => String(val) === "1460");
-        if (has1460) {
-            return "키드부우(약해진)";
-        }
-
-        // 진행도 그룹(이벤트 활성화 값) 추출
-        const progressGroup = d1[16]; 
-        if (progressGroup === 19001) {
-            return "마인부우(약해진)";
-        }
-
-        return "친구(약해진)";
+        if (has1460) return "키드부우(약해진)";
+        if (d1[16] === 19001) return "마인부우(약해진)";
     }
 
-    // 일반 친구 상태인 경우 기본 "친구" 라벨로 수렴 (친구 이름을 영웅 도감 이름으로 함부로 매핑하지 않음)
-    return "친구";
+    return friendUnitId > 0 ? `친구 #${friendUnitId}` : "친구";
 }
 
 function getAwakeningLevel(pdata1Arr, slotNum) {
@@ -3261,7 +3374,13 @@ function processData(result) {
         const friendSlot = d1.length > 95 ? parseInt(d1[95]) || 0 : 0;
         const friendExp = d1.length > 39 ? parseInt(d1[39]) || 0 : 0;
         const friendLevel = Math.floor(Math.sqrt(friendExp / 25));
-        const friendName = data[`FRIEND_NAME_${slotNum}`] || identifyFriendCharacter(data[`DATA1_${slotNum}`], data[`DATA2_${slotNum}`] || "");
+        const friendName = identifyFriendCharacter(data[`DATA1_${slotNum}`], data[`DATA2_${slotNum}`] || "", data[`FRIEND_NAME_${slotNum}`]);
+        const supporterId = d1.length > 56 ? (parseInt(d1[56]) || 0) : 0;
+        const figureId = d2.length > 91 ? (parseInt(d2[91]) || 0) : 0;
+        const bagSkinId = d2.length > 13 ? (parseInt(d2[13]) || 0) : 0;
+        const supporterName = getSupporterName(supporterId);
+        const figureName = getFigureName(figureId);
+        const bagName = getBagSkinName(bagSkinId);
         const doGam = d3.length > 9 ? parseInt(d3[9]) || 0 : 0;
         const eliteDogam = d1.length > 70 ? (parseInt(d1[70]) || 0) : 0;
         const charName = data[`HERO_DISPLAY_NAME_${slotNum}`] || LINK_NAME_MAPPING[slotNumInt] || `캐릭터 ${slotNumInt}`;
@@ -3281,7 +3400,7 @@ function processData(result) {
             limit, limitPt, strength, grit, search, luck, saveDate,
             myItems, friendItems, backpackItems, warehouseBags, sponsorWarehouseBags, gold, goldBars, blueDiamonds,
             str, agi, intVal, friendStr, friendAgi, friendInt,
-            friendSlot, friendLevel, friendName, doGam, eliteDogam,
+            friendSlot, friendLevel, friendName, supporterName, figureName, bagName, doGam, eliteDogam,
             awakeningLevel, fusionAwakening, maxOwnStat, maxFriendStat,
             playtime: rawLvlVal, ttType, starGrade
         });
@@ -3352,7 +3471,7 @@ function processData(result) {
     const isFirstOfMonth = String(todayYMD).slice(6, 8) === '01';
     chars.forEach(c => {
         if (!c.saveDate || c.saveDate <= 0 || c.isCorrupted) { c.missedDays = 0; return; }
-        const maxDays = 7 + (c.ttType !== undefined ? c.ttType : 2);
+        const maxDays = 14 + (c.ttType !== undefined ? c.ttType : 2);
         if (isFirstOfMonth && !c.isTodaySave) { c.missedDays = maxDays; return; }
         const sd = c.saveDate;
         const savedDate = new Date(Math.floor(sd/10000), Math.floor((sd%10000)/100)-1, sd%100);
@@ -3512,7 +3631,7 @@ function renderBadges(c) {
     if (c.isTodaySave) {
         html += `<span class="badge badge-attend">출첵완</span>`;
     } else if (c.missedDays > 0) {
-        const maxDays = 7 + (c.ttType !== undefined ? c.ttType : 2);
+        const maxDays = 14 + (c.ttType !== undefined ? c.ttType : 2);
         const ratio = c.missedDays / maxDays;
         const sev = ratio >= 0.7 ? 'high' : ratio >= 0.4 ? 'mid' : 'low';
         html += `<span class="badge badge-missed-${sev}" title="미접속 ${c.missedDays}일 (상한 ${maxDays}일)">${c.missedDays}d</span>`;
@@ -3604,6 +3723,11 @@ function renderBasicCard(c) {
         `<div class="stat-row"><span title="정예장비 도감 Lv: ${c.eliteDogam || 0}"><span class="stat-label">도감:</span> <span class="stat-value val-dogam">${c.eliteDogam > 0 ? fmt(c.eliteDogam) : '-'}</span></span><span class="alt"><span class="stat-label">💰 금화:</span> <span class="stat-value val-gold">${fmt(c.gold)}</span></span></div>`,
         `<div class="stat-row"><span><span class="stat-label">자동선두:</span> <span class="stat-value val-autosundu">${fmt(c.doGam)}</span></span><span class="alt"><span class="stat-label">금괴:</span> <span class="stat-value val-goldbar">${fmt(c.goldBars)}</span></span></div>`,
         `<div class="stat-row"><span><span class="stat-label">💎 블다:</span> <span class="stat-value val-bd">${fmt(c.blueDiamonds)}</span></span><span class="alt"><span class="stat-label">성급:</span> <span class="stat-value val-star ${isStarMaxed ? 'stat-val-maxed' : ''}">${c.starGrade}</span></span></div>`,
+        `<div class="char-aux-block">`,
+        `<div class="char-aux-row"><span class="stat-label">서포터:</span> <span class="stat-value val-supporter">${c.supporterName || '-'}</span></div>`,
+        `<div class="char-aux-row"><span class="stat-label">피규어:</span> <span class="stat-value val-figure">${c.figureName || '-'}</span></div>`,
+        `<div class="char-aux-row"><span class="stat-label">배낭:</span> <span class="stat-value val-bagname">${c.bagName || '-'}</span></div>`,
+        `</div>`,
         `</div>`
     ].join('');
 }
@@ -4266,12 +4390,33 @@ function sortMultiChars(chars, sortType, sortOrder = 'asc') {
             return a.slotNum - b.slotNum;
         });
     }
+    if (sortType === 'default') {
+        return [...chars].sort((a, b) => (a.slotNum || 0) - (b.slotNum || 0));
+    }
 
     const parseCp = c => typeof c.cp === 'string' ? parseInt(c.cp.replace(/,/g, '')) || 0 : (c.cp || 0);
     const parseLimit = c => (c.limit !== undefined && c.limit !== null) ? parseInt(c.limit) : -1;
     const parseNum = val => parseInt(val) || 0;
+    const parseSpeed = c => typeof c.speed === 'string' ? parseFloat(c.speed.replace(/,/g, '')) || 0 : (parseFloat(c.speed) || 0);
 
     const list = [...chars];
+    if (sortType === 'attend') {
+        list.sort((a, b) => {
+            const aDone = a.isTodaySave ? 1 : 0;
+            const bDone = b.isTodaySave ? 1 : 0;
+            if (aDone !== bDone) {
+                return sortOrder === 'asc' ? aDone - bDone : bDone - aDone;
+            }
+            const aMissed = parseNum(a.missedDays);
+            const bMissed = parseNum(b.missedDays);
+            if (aMissed !== bMissed) {
+                return sortOrder === 'asc' ? bMissed - aMissed : aMissed - bMissed;
+            }
+            return (a.slotNum || 0) - (b.slotNum || 0);
+        });
+        return list;
+    }
+
     list.sort((a, b) => {
         let valA = 0, valB = 0;
         if (sortType === 'adv') {
@@ -4286,6 +4431,9 @@ function sortMultiChars(chars, sortType, sortOrder = 'asc') {
         } else if (sortType === 'limit') {
             valA = parseLimit(a);
             valB = parseLimit(b);
+        } else if (sortType === 'speed') {
+            valA = parseSpeed(a);
+            valB = parseSpeed(b);
         }
 
         if (valA !== valB) {
@@ -4298,7 +4446,7 @@ function sortMultiChars(chars, sortType, sortOrder = 'asc') {
 }
 
 function applyMultiSort(sortType) {
-    if (sortType === currentMultiSort && sortType !== 'save') {
+    if (sortType === currentMultiSort && sortType !== 'save' && sortType !== 'default') {
         currentMultiSortOrder = (currentMultiSortOrder === 'asc') ? 'desc' : 'asc';
     } else {
         currentMultiSort = sortType;
@@ -4307,24 +4455,21 @@ function applyMultiSort(sortType) {
 
     // UI 버튼 상태 갱신
     const buttons = document.querySelectorAll('#multi-sort-controls .sort-btn');
-    const labelMap = { adv: '모험', level: '레벨', cp: '투력', limit: '극한' };
+    const labelMap = { adv: '모험', level: '레벨', cp: '투력', limit: '극한', speed: '공속' };
     buttons.forEach(btn => {
         const type = btn.dataset.sort;
-        if (type === currentMultiSort) {
-            btn.classList.add('active');
-            if (type !== 'save') {
-                const orderText = currentMultiSortOrder === 'asc' ? '낮은순' : '높은순';
-                btn.textContent = `${labelMap[type]} ${orderText}`;
-            } else {
-                btn.textContent = '저장순';
-            }
-        } else {
-            btn.classList.remove('active');
-            if (type !== 'save') {
-                btn.textContent = `${labelMap[type]} 낮은순`;
-            } else {
-                btn.textContent = '저장순';
-            }
+        const isActive = (type === currentMultiSort);
+        btn.classList.toggle('active', isActive);
+
+        if (type === 'save') {
+            btn.textContent = '저장순';
+        } else if (type === 'default') {
+            btn.textContent = '기본순';
+        } else if (type === 'attend') {
+            btn.textContent = (isActive && currentMultiSortOrder === 'desc') ? '출석 완료순' : '출석 급한순';
+        } else if (labelMap[type]) {
+            const orderText = (isActive && currentMultiSortOrder === 'desc') ? '높은순' : '낮은순';
+            btn.textContent = `${labelMap[type]} ${orderText}`;
         }
     });
 

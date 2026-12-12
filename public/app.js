@@ -265,58 +265,149 @@ function decodeSaveCode(base64Str) {
 }
 
 // DATA1과 DATA2 배열을 크로스 체크하여 친구 이름을 특정하는 마스터 판정 함수
-function identifyFriendCharacter(data1Code, data2Code) {
+// ─── 보조 캐릭터 ID 매핑 테이블 (DATA1[38] 친구 / DATA1[56] 서포터 / DATA2[91] 피규어 / DATA2[13] 배낭) ───
+const FRIEND_ID_MAPPING = {
+    6: '나쁜 런치',
+    11: '미이라',
+    16: '황소Lv1',
+    17: '황소Lv2',
+    28: '자봉(변신)',
+    29: '리쿰',
+    30: '캡틴 기뉴',
+    41: '초사이어인 - 라데츠',
+    42: '셀 2단계',
+    43: '셀 완전체',
+    52: '마인부우(악)',
+    53: '마인부우(선)',
+    54: '슈퍼 부우',
+    65: '초사이어인 - 손오반',
+    66: '초사이어인 - 미래 트랭크스',
+    67: '키드 부우',
+    78: '메탈 쿠우라',
+    87: '초사이어인 - 손오천',
+    89: '인조인간 슈퍼 13호',
+    100: '힐데건',
+    103: '마인부우(약해진)',
+    112: '쟈넨바',
+    113: '쟈넨바[변신]',
+    114: '슈퍼 쟈넨바',
+    117: '셀 완전체(약해진)',
+    118: '보자크 - 노멀',
+    119: '보자크 - 풀파워',
+    120: '오천크스 - 노멀',
+    121: '오천크스 - 초사이어인',
+    122: '오천크스 - 초사이어인3',
+    123: '키드부우(약해진)',
+    124: '메탈 쿠우라(약해진)',
+    125: '오지터 - 노멀',
+    126: '오지터 - 초싸1',
+    127: '오지터 - 초싸2',
+    128: '오지터 - 초싸3',
+    129: '베지트',
+    130: '초싸1 베지트'
+};
+
+const SUPPORTER_ID_MAPPING = {
+    5: '익룡',
+    6: '늑대개',
+    8: '프리져 - 1단계',
+    11: '프리져 - 2단계',
+    12: '프리져 - 3단계',
+    13: '프리져 - 4단계',
+    14: '프리져 - 5단계',
+    25: '마이',
+    30: '부르마',
+    51: '쿠우라 - 1단계',
+    54: '쿠우라 - 4단계',
+    64: '힐데건 - 1단계',
+    66: '오천크스 - 2단계',
+    71: '오지터 - 1단계',
+    72: '오지터 - 2단계',
+    73: '오지터 - 3단계',
+    74: '베지트'
+};
+
+const FIGURE_ID_MAPPING = {
+    1: 'No.10 캐터피',
+    6: 'No.??? 아머드 뮤츠',
+    8: 'No.146 파이어',
+    9: 'No.145 썬더',
+    10: 'No.143 잠만보',
+    17: 'No.487 기라티나',
+    18: 'No.493 아르세우스'
+};
+
+const BAG_SKIN_ID_MAPPING = {
+    1: '배낭 (기본형)',
+    11: '배낭 (보더 콜리)',
+    12: '배낭 (분홍 여우)',
+    14: '배낭 (코끼리)',
+    16: '배낭 (분홍여우 성체)',
+    17: '배낭 (현무)',
+    18: '배낭 (주작)',
+    22: '배낭 (블루 드래곤)',
+    27: '배낭 (홍염검 판다)',
+    31: '배낭 (메탈 드래곤)',
+    34: '배낭 (2025년 미믹)',
+    37: '배낭 (좀비 워리어)',
+    38: '배낭 (데몬 메이지)',
+    39: '배낭 (데몬 마왕)',
+    41: '배낭 (은하계 요정 Lv1)'
+};
+
+function getSupporterName(id) {
+    const n = parseInt(id) || 0;
+    if (n <= 0) return '-';
+    return SUPPORTER_ID_MAPPING[n] || `서포터 #${n}`;
+}
+
+function getFigureName(id) {
+    const n = parseInt(id) || 0;
+    if (n <= 0) return '-';
+    return FIGURE_ID_MAPPING[n] || `피규어 #${n}`;
+}
+
+function getBagSkinName(id) {
+    const n = parseInt(id) || 0;
+    if (n <= 0) return '-';
+    return BAG_SKIN_ID_MAPPING[n] || `배낭 #${n}`;
+}
+
+function identifyFriendCharacter(data1Code, data2Code, serverCachedName = '') {
     const d1 = decodeSaveCode(data1Code);
     const d2 = decodeSaveCode(data2Code);
     
-    if (!d1 || !d2) return "친구";
+    if (!d1 || !d2) return serverCachedName || "친구";
 
-    // 1. 친구 슬롯 ID (Index 95) 추출
-    const friendSlot = d1.length > 95 ? Number(d1[95]) || 0 : 0;
-    if (friendSlot <= 0) {
-        return "친구"; // 친구가 장착되지 않은 경우
+    // 1. 실제 친구 유닛 ID (DATA1[38]) 직접 매핑 (가장 정확)
+    const friendUnitId = d1.length > 38 ? (Number(d1[38]) || 0) : 0;
+    if (friendUnitId > 0 && FRIEND_ID_MAPPING[friendUnitId]) {
+        return FRIEND_ID_MAPPING[friendUnitId];
     }
 
-    // [예외 매핑] 우마왕(51번 슬롯)은 인게임 한글 번역명인 "황소"로 표시
-    if (friendSlot === 51) {
-        return "황소";
+    // 2. 서버 GetLog 캐시 이름이 있으면 우선 사용
+    if (serverCachedName) {
+        return serverCachedName;
     }
 
-    // 2. DATA2 구조 기반의 특수 친구 마스터 키(1363) 포함 여부 검사
+    // 3. 미매핑 친구 ID가 있으면 번호라도 표시 (기존 추측 폴백 포함)
     const has1363 = d2.slice(12, 25).some(val => {
         const vStr = String(val);
         return vStr === "1363" || vStr.includes("13;6");
     });
 
-    // 3. 특수 친구 상태(1363 활성화)라면 이름 뒤에 '(약해진)' 접미사 부여
     if (has1363) {
-        // 친구 스탯 영역(인덱스 52, 53, 54)의 최대값이 100만 이상이면 무조건 "메탈 쿠우라(약해진)"
         const fStr = d1.length > 52 ? Number(d1[52]) || 0 : 0;
         const fAgi = d1.length > 53 ? Number(d1[53]) || 0 : 0;
         const fInt = d1.length > 54 ? Number(d1[54]) || 0 : 0;
         const maxStat = Math.max(fStr, fAgi, fInt);
-
-        if (maxStat >= 1000000) {
-            return "메탈 쿠우라(약해진)";
-        }
-
-        // 특별히 키드부우 예외가 필요한 경우 치환 처리
+        if (maxStat >= 1000000) return "메탈 쿠우라(약해진)";
         const has1460 = d2.slice(12, 25).some(val => String(val) === "1460");
-        if (has1460) {
-            return "키드부우(약해진)";
-        }
-
-        // 진행도 그룹(이벤트 활성화 값) 추출
-        const progressGroup = d1[16]; 
-        if (progressGroup === 19001) {
-            return "마인부우(약해진)";
-        }
-
-        return "친구(약해진)";
+        if (has1460) return "키드부우(약해진)";
+        if (d1[16] === 19001) return "마인부우(약해진)";
     }
 
-    // 일반 친구 상태인 경우 기본 "친구" 라벨로 수렴 (친구 이름을 영웅 도감 이름으로 함부로 매핑하지 않음)
-    return "친구";
+    return friendUnitId > 0 ? `친구 #${friendUnitId}` : "친구";
 }
 
 // Determine Star Grade (성급) based on 0-based index value
@@ -679,6 +770,7 @@ const columns = {
     detail: document.getElementById('col-detail'),
     equip: document.getElementById('col-equip'),
     bag: document.getElementById('col-bag'),
+    attendance: document.getElementById('col-attendance'),
     hell: document.getElementById('col-hell'),
     db: document.getElementById('col-db'),
     potion: document.getElementById('col-potion'),
@@ -693,6 +785,7 @@ const columnSections = {
     detail: document.getElementById('col-detail').closest('.grid-column'),
     equip: document.getElementById('col-equip').closest('.grid-column'),
     bag: document.getElementById('col-bag').closest('.grid-column'),
+    attendance: document.getElementById('col-attendance')?.closest('.grid-column'),
     hell: document.getElementById('col-hell').closest('.grid-column'),
     db: document.getElementById('col-db').closest('.grid-column'),
     potion: document.getElementById('col-potion').closest('.grid-column'),
@@ -1360,7 +1453,7 @@ function createEquipmentCard(char) {
         nameRow.appendChild(attendBadge);
     } else if (char.missedDays > 0) {
         const missedBadge = document.createElement('span');
-        const maxDays = 7 + (char.ttType !== undefined ? char.ttType : 2);
+        const maxDays = 14 + (char.ttType !== undefined ? char.ttType : 2);
         const ratio = char.missedDays / maxDays;
         const severity = ratio >= 0.7 ? 'high' : ratio >= 0.4 ? 'mid' : 'low';
         missedBadge.className = `char-missed-badge char-missed-${severity}`;
@@ -1474,7 +1567,7 @@ function createBackpackCard(char) {
         nameRow.appendChild(attendBadge);
     } else if (char.missedDays > 0) {
         const missedBadge = document.createElement('span');
-        const maxDays = 7 + (char.ttType !== undefined ? char.ttType : 2);
+        const maxDays = 14 + (char.ttType !== undefined ? char.ttType : 2);
         const ratio = char.missedDays / maxDays;
         const severity = ratio >= 0.7 ? 'high' : ratio >= 0.4 ? 'mid' : 'low';
         missedBadge.className = `char-missed-badge char-missed-${severity}`;
@@ -1767,7 +1860,7 @@ function createCharacterCard(char) {
         nameRow.appendChild(attendBadge);
     } else if (char.missedDays > 0) {
         const missedBadge = document.createElement('span');
-        const maxDays = 7 + (char.ttType !== undefined ? char.ttType : 2);
+        const maxDays = 14 + (char.ttType !== undefined ? char.ttType : 2);
         const ratio = char.missedDays / maxDays;
         const severity = ratio >= 0.7 ? 'high' : ratio >= 0.4 ? 'mid' : 'low';
         missedBadge.className = `char-missed-badge char-missed-${severity}`;
@@ -1909,6 +2002,16 @@ function createCharacterCard(char) {
         </div>
     `;
     card.appendChild(bottomStats);
+
+    // 보조 정보 (블다 밑: 서포터, 피규어, 배낭이름)
+    const auxBlock = document.createElement('div');
+    auxBlock.className = 'char-aux-block';
+    auxBlock.innerHTML = `
+        <div class="char-aux-row"><span class="stat-label">서포터:</span> <span class="stat-value val-supporter">${char.supporterName || '-'}</span></div>
+        <div class="char-aux-row"><span class="stat-label">피규어:</span> <span class="stat-value val-figure">${char.figureName || '-'}</span></div>
+        <div class="char-aux-row"><span class="stat-label">배낭:</span> <span class="stat-value val-bagname">${char.bagName || '-'}</span></div>
+    `;
+    card.appendChild(auxBlock);
 
     return card;
 }
@@ -2288,7 +2391,13 @@ async function fetchAndRenderLogs(nicName) {
                     const friendSlot = d1.length > 95 ? (parseInt(d1[95]) || 0) : 0;
                     const friendExp = d1.length > 39 ? (parseInt(d1[39]) || 0) : 0;
                     const friendLevel = Math.floor(Math.sqrt(friendExp / 25));
-                    const friendName = data[`FRIEND_NAME_${slotNum}`] || identifyFriendCharacter(d1B64, d2B64);
+                    const friendName = identifyFriendCharacter(d1B64, d2B64, data[`FRIEND_NAME_${slotNum}`]);
+                    const supporterId = d1.length > 56 ? (parseInt(d1[56]) || 0) : 0;
+                    const figureId = d2.length > 91 ? (parseInt(d2[91]) || 0) : 0;
+                    const bagSkinId = d2.length > 13 ? (parseInt(d2[13]) || 0) : 0;
+                    const supporterName = getSupporterName(supporterId);
+                    const figureName = getFigureName(figureId);
+                    const bagName = getBagSkinName(bagSkinId);
 
                     const gold = d1.length > 0 ? (parseInt(d1[0]) || 0) : 0;
                     const goldBars = d1.length > 1 ? (parseInt(d1[1]) || 0) : 0;
@@ -2353,6 +2462,9 @@ async function fetchAndRenderLogs(nicName) {
                         friendSlot,
                         friendLevel,
                         friendName,
+                        supporterName,
+                        figureName,
+                        bagName,
                         maxOwnStat,
                         maxFriendStat,
                         gold,
@@ -2514,7 +2626,7 @@ async function fetchAndRenderLogs(nicName) {
                 c.missedDays = 0;
                 return;
             }
-            const maxDays = 7 + (c.ttType !== undefined ? c.ttType : 2);
+            const maxDays = 14 + (c.ttType !== undefined ? c.ttType : 2);
             // On the 1st of month → monthly reset: if not saved today, show full cap
             if (isFirstOfMonth && !c.isTodaySave) {
                 c.missedDays = maxDays;
@@ -2580,6 +2692,11 @@ async function fetchAndRenderLogs(nicName) {
         // Render Account Link Points Card in "링크" (Link) Tab
         const linkPointsCard = createLinkPointsCard(data);
         columns['link'].appendChild(linkPointsCard);
+
+        // Render Attendance Tab (📅 출석체크)
+        if (typeof renderAttendanceTab === 'function') {
+            renderAttendanceTab(data, uniqueCharacters, linkPointSum);
+        }
 
         // 5. Fill empty columns with placeholders
         for (let key in columns) {
@@ -2887,25 +3004,22 @@ function renderEquipmentCards(chars) {
 
 function updateSortButtonsUI() {
     const buttons = document.querySelectorAll('#basic-sort-controls .sort-btn, #equip-sort-controls .sort-btn');
-    const labelMap = { adv: '모험', level: '레벨', cp: '투력', limit: '극한' };
+    const labelMap = { adv: '모험', level: '레벨', cp: '투력', limit: '극한', speed: '공속' };
 
     buttons.forEach(btn => {
         const type = btn.dataset.sort;
-        if (type === currentSortType) {
-            btn.classList.add('active');
-            if (type !== 'save') {
-                const orderText = currentSortOrder === 'asc' ? '낮은순' : '높은순';
-                btn.textContent = `${labelMap[type]} ${orderText}`;
-            } else {
-                btn.textContent = '저장순';
-            }
-        } else {
-            btn.classList.remove('active');
-            if (type !== 'save') {
-                btn.textContent = `${labelMap[type]} 낮은순`;
-            } else {
-                btn.textContent = '저장순';
-            }
+        const isActive = (type === currentSortType);
+        btn.classList.toggle('active', isActive);
+
+        if (type === 'save') {
+            btn.textContent = '저장순';
+        } else if (type === 'default') {
+            btn.textContent = '기본순';
+        } else if (type === 'attend') {
+            btn.textContent = (isActive && currentSortOrder === 'desc') ? '출석 완료순' : '출석 급한순';
+        } else if (labelMap[type]) {
+            const orderText = (isActive && currentSortOrder === 'desc') ? '높은순' : '낮은순';
+            btn.textContent = `${labelMap[type]} ${orderText}`;
         }
     });
 }
@@ -2915,12 +3029,34 @@ function sortBasicCharacters(chars, sortType, sortOrder = 'asc') {
     if (sortType === 'save') {
         return [...window.currentUserCharacters];
     }
+    if (sortType === 'default') {
+        return [...chars].sort((a, b) => (a.slotNum || 0) - (b.slotNum || 0));
+    }
 
     const parseCp = c => typeof c.cp === 'string' ? parseInt(c.cp.replace(/,/g, '')) || 0 : (c.cp || 0);
     const parseLimit = c => (c.limit !== undefined && c.limit !== null) ? parseInt(c.limit) : -1;
     const parseNum = val => parseInt(val) || 0;
+    const parseSpeed = c => typeof c.speed === 'string' ? parseFloat(c.speed.replace(/,/g, '')) || 0 : (parseFloat(c.speed) || 0);
 
     const list = [...chars];
+    if (sortType === 'attend') {
+        list.sort((a, b) => {
+            const aDone = a.isTodaySave ? 1 : 0;
+            const bDone = b.isTodaySave ? 1 : 0;
+            if (aDone !== bDone) {
+                return sortOrder === 'asc' ? aDone - bDone : bDone - aDone;
+            }
+            const aMissed = parseNum(a.missedDays);
+            const bMissed = parseNum(b.missedDays);
+            if (aMissed !== bMissed) {
+                // asc(급한순): 미출석 일수 큰 순 / desc(완료순): 미출석 일수 작은 순
+                return sortOrder === 'asc' ? bMissed - aMissed : aMissed - bMissed;
+            }
+            return (a.slotNum || 0) - (b.slotNum || 0);
+        });
+        return list;
+    }
+
     list.sort((a, b) => {
         let valA = 0, valB = 0;
         if (sortType === 'adv') {
@@ -2935,6 +3071,9 @@ function sortBasicCharacters(chars, sortType, sortOrder = 'asc') {
         } else if (sortType === 'limit') {
             valA = parseLimit(a);
             valB = parseLimit(b);
+        } else if (sortType === 'speed') {
+            valA = parseSpeed(a);
+            valB = parseSpeed(b);
         }
 
         if (valA !== valB) {
@@ -2949,11 +3088,11 @@ function sortBasicCharacters(chars, sortType, sortOrder = 'asc') {
 function applyBasicSort(sortType) {
     if (!window.currentUserCharacters || window.currentUserCharacters.length === 0) return;
 
-    if (sortType === currentSortType && sortType !== 'save') {
+    if (sortType === currentSortType && sortType !== 'save' && sortType !== 'default') {
         currentSortOrder = (currentSortOrder === 'asc') ? 'desc' : 'asc';
     } else {
         currentSortType = sortType;
-        currentSortOrder = 'asc'; // 새 기준 클릭 시 기본은 낮은순
+        currentSortOrder = 'asc'; // 새 기준 클릭 시 기본은 낮은순/급한순
     }
 
     updateSortButtonsUI();
@@ -3124,7 +3263,7 @@ function mobileBadgesHtml(char) {
     if (char.isLatestSave)  h += '<span class="mb-badge mb-latest">제일마지막</span>';
     if (char.isTodaySave)   h += '<span class="mb-badge mb-attend">출첵완</span>';
     else if (char.missedDays > 0) {
-        const maxDays = 7 + (char.ttType !== undefined ? char.ttType : 2);
+        const maxDays = 14 + (char.ttType !== undefined ? char.ttType : 2);
         const ratio = char.missedDays / maxDays;
         const cls = ratio >= 0.7 ? 'mb-miss-h' : ratio >= 0.4 ? 'mb-miss-m' : 'mb-miss-l';
         h += `<span class="mb-badge ${cls}">${char.missedDays}d 미접</span>`;
@@ -3200,6 +3339,10 @@ function createMobileBasicCard(char) {
         <div class="mc-row"><span title="정예장비 도감 Lv: ${char.eliteDogam || 0}"><span class="stat-label">도감:</span> <b class="mc-dogam mc-val">${char.eliteDogam > 0 ? mbFmt(char.eliteDogam) : '-'}</b></span><span><span class="stat-label">금화:</span> <b class="mc-gold mc-val">${mbFmt(char.gold)}</b></span></div>
         <div class="mc-row"><span><span class="stat-label">자동선두:</span> <b class="mc-autosundu mc-val">${mbFmt(char.doGam)}</b></span><span><span class="stat-label">금괴:</span> <b class="mc-goldbar mc-val">${mbFmt(char.goldBars)}</b></span></div>
         <div class="mc-row"><span><span class="stat-label">블다:</span> <b class="mc-bd mc-val">${mbFmt(char.blueDiamonds)}</b></span></div>
+        <div class="mc-divider"></div>
+        <div class="mc-row"><span><span class="stat-label">서포터:</span> <b class="mc-val val-supporter">${char.supporterName || '-'}</b></span></div>
+        <div class="mc-row"><span><span class="stat-label">피규어:</span> <b class="mc-val val-figure">${char.figureName || '-'}</b></span></div>
+        <div class="mc-row"><span><span class="stat-label">배낭:</span> <b class="mc-val val-bagname">${char.bagName || '-'}</b></span></div>
     </div>`;
 }
 
@@ -3520,3 +3663,487 @@ window.addEventListener('keydown', (e) => {
         }
     }
 });
+
+
+// ═══════════════════════════════════════════════════════════════
+//  📅 출석체크 탭 (계정 월간 달력 + 누적 보상 + 캐릭터별 출석 관리)
+// ═══════════════════════════════════════════════════════════════
+let currentAttendanceFilter = 'all';
+let latestAttendanceModel = null;
+
+function parseYyyymmddToUtcMs(yyyymmdd) {
+    const n = parseInt(yyyymmdd) || 0;
+    if (n < 19000101) return 0;
+    const y = Math.floor(n / 10000);
+    const m = Math.floor((n % 10000) / 100);
+    const d = n % 100;
+    return Date.UTC(y, m - 1, d);
+}
+
+function formatYyyymmddDot(yyyymmdd) {
+    const n = parseInt(yyyymmdd) || 0;
+    if (n < 19000101) return '-';
+    const y = Math.floor(n / 10000);
+    const m = String(Math.floor((n % 10000) / 100)).padStart(2, '0');
+    const d = String(n % 100).padStart(2, '0');
+    return `${y}.${m}.${d}`;
+}
+
+function formatYyyymmddShort(yyyymmdd) {
+    const n = parseInt(yyyymmdd) || 0;
+    if (n < 19000101) return '기록 없음';
+    const m = Math.floor((n % 10000) / 100);
+    const d = n % 100;
+    return `${m}/${d}`;
+}
+
+function parsePendingAttendanceMap(data) {
+    const map = {};
+    if (!data || typeof data !== 'object') return map;
+
+    // 1. 배열형 키 지원 (ATT_PEND 또는 ATT_STORED)
+    const arrRaw = data['ATT_PEND'] || data['ATT_STORED'] || '';
+    if (arrRaw) {
+        const arr = decodeBase64ToArray(arrRaw);
+        arr.forEach((v, idx) => {
+            const num = parseInt(v) || 0;
+            if (num > 0) map[idx + 1] = num;
+        });
+    }
+
+    // 2. 슬롯별 키 지원 (ATT_PEND_1, ATT_STORED_1 등)
+    for (const key in data) {
+        const m = key.match(/^ATT_(?:PEND|STORED)_(\d+)$/i);
+        if (m) {
+            const slot = parseInt(m[1]);
+            const num = parseInt(data[key]) || 0;
+            if (num > 0) map[slot] = num;
+        }
+    }
+    return map;
+}
+
+function parseAttendanceData(data, chars, totalLinkPoints) {
+    // 한국 시간(KST) 기준 오늘 날짜
+    const nowKST = new Date(Date.now() + 9 * 3600 * 1000);
+    const Y = nowKST.getUTCFullYear();
+    const M = nowKST.getUTCMonth() + 1;
+    const T = nowKST.getUTCDate();
+    const todayYYYYMM = Y * 100 + M;
+    const todayYYYYMMDD = Y * 10000 + M * 100 + T;
+    const todayUtcMs = Date.UTC(Y, M - 1, T);
+
+    const daysInMonth = new Date(Date.UTC(Y, M, 0)).getUTCDate();
+    const firstDow = new Date(Date.UTC(Y, M - 1, 1)).getUTCDay(); // 0=일 ~ 6=토
+
+    const attMon = parseInt(data['ATT_MON'] || 0) || 0;
+    const isCurrentMonth = (attMon === todayYYYYMM);
+    const rawBits = parseInt(data['ATT_BITS'] || 0) || 0;
+    const activeBits = isCurrentMonth ? rawBits : 0;
+
+    const attendedDays = {};
+    let monthCount = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+        const attended = Math.floor(activeBits / Math.pow(2, d - 1)) % 2 === 1;
+        attendedDays[d] = attended;
+        if (attended) monthCount++;
+    }
+
+    // 누적 보상 (7 / 14 / 21 / 28일)
+    const rawRew = parseInt(data['ATT_REW'] || 0) || 0;
+    const activeRew = isCurrentMonth ? rawRew : 0;
+    const milestones = [
+        { tier: 1, days: 7, reward: '장비 1개' },
+        { tier: 2, days: 14, reward: '장비 1개' },
+        { tier: 3, days: 21, reward: '장비 1개' },
+        { tier: 4, days: 28, reward: '보스급 장비' }
+    ].map(ms => {
+        const claimed = Math.floor(activeRew / Math.pow(2, ms.tier)) % 2 === 1;
+        const claimable = !claimed && monthCount >= ms.days;
+        return {
+            ...ms,
+            claimed,
+            claimable,
+            status: claimed ? 'claimed' : (claimable ? 'claimable' : 'locked')
+        };
+    });
+    const claimedCount = milestones.filter(m => m.claimed).length;
+
+    // 연속 출석 (KST 기준 마지막 출석과 2일 이상 차이나면 0으로 보정)
+    const attLast = parseInt(data['ATT_LAST'] || 0) || 0;
+    const rawStreak = parseInt(data['ATT_STREAK'] || 0) || 0;
+    const lastUtcMs = parseYyyymmddToUtcMs(attLast);
+    const diffFromLast = lastUtcMs ? Math.round((todayUtcMs - lastUtcMs) / 86400000) : 999;
+    const effectiveStreak = diffFromLast <= 1 ? rawStreak : 0;
+
+    // 계정 미출석 최대치 (기본 14일 + 계급 TT_TYPE1)
+    const ttType = (data['TT_TYPE1'] !== undefined && data['TT_TYPE1'] !== '')
+        ? (parseInt(data['TT_TYPE1']) || 0)
+        : 2;
+    const maxDays = 14 + ttType;
+    const isAutoAttend = (totalLinkPoints || 0) >= 500000000;
+
+    // v22 보관 출석 매핑
+    const pendingMap = parsePendingAttendanceMap(data);
+
+    // 캐릭터별 출석 상태 계산
+    let totalPending = 0;
+    let pendingCharCount = 0;
+    const rows = (chars || []).filter(c => !c.isCorrupted).map(c => {
+        const last = parseInt(c.saveDate) || 0;
+        const pend = pendingMap[c.slotNum] || 0;
+        if (pend > 0) {
+            totalPending += pend;
+            pendingCharCount++;
+        }
+
+        let days = 0;
+        let state = 'normal'; // 'done' | 'full' | 'normal' | 'norecord'
+        if (last >= todayYYYYMMDD) {
+            days = 0;
+            state = 'done';
+        } else if (last > 0) {
+            const cLastMs = parseYyyymmddToUtcMs(last);
+            const rawDiff = Math.round((todayUtcMs - cLastMs) / 86400000);
+            days = Math.max(1, Math.min(rawDiff, maxDays));
+            state = days >= maxDays ? 'full' : 'normal';
+        } else {
+            days = 1;
+            state = 'norecord';
+        }
+        const rem = Math.max(0, maxDays - days);
+        const pct = Math.min(100, Math.round((days / maxDays) * 100));
+
+        return {
+            char: c,
+            last,
+            days,
+            rem,
+            pct,
+            state,
+            pend
+        };
+    });
+
+    // 긴급도 우선 정렬: 미출석 먼저 -> 남은 일수 적은 순(최대치 도달 최상단) -> 레벨 높은 순
+    rows.sort((a, b) => {
+        const aDone = a.state === 'done' ? 1 : 0;
+        const bDone = b.state === 'done' ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        if (a.rem !== b.rem) return a.rem - b.rem;
+        return (parseInt(b.char.level) || 0) - (parseInt(a.char.level) || 0);
+    });
+
+    const counts = {
+        all: rows.length,
+        full: rows.filter(r => r.state === 'full').length,
+        pending_att: rows.filter(r => r.state === 'normal' || r.state === 'norecord').length,
+        stored: rows.filter(r => r.pend > 0).length,
+        done: rows.filter(r => r.state === 'done').length
+    };
+
+    return {
+        Y, M, T,
+        daysInMonth,
+        firstDow,
+        isCurrentMonth,
+        attendedDays,
+        monthCount,
+        milestones,
+        claimedCount,
+        attLast,
+        rawStreak,
+        effectiveStreak,
+        ttType,
+        maxDays,
+        isAutoAttend,
+        totalPending,
+        pendingCharCount,
+        rows,
+        counts
+    };
+}
+
+function buildAttendanceCharRowsHtml(model, filterKey) {
+    const filtered = model.rows.filter(r => {
+        if (filterKey === 'full') return r.state === 'full';
+        if (filterKey === 'pending_att') return r.state === 'normal' || r.state === 'norecord';
+        if (filterKey === 'stored') return r.pend > 0;
+        if (filterKey === 'done') return r.state === 'done';
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        return `<div class="att-empty-msg">해당 조건에 맞는 캐릭터가 없습니다.</div>`;
+    }
+
+    return filtered.map(r => {
+        const c = r.char;
+        const avatarHtml = typeof getHeroIconHtml === 'function'
+            ? getHeroIconHtml(c.name, c.slotNum, 40)
+            : `<span class="att-avatar-fallback">${(c.name || '?').slice(0, 1)}</span>`;
+
+        const storedBadge = r.pend > 0
+            ? `<span class="att-stored-pill ${r.pend >= model.maxDays ? 'is-max' : ''}">📦 보관 출석 ${r.pend}회${r.pend >= model.maxDays ? ' · 최대' : ''}</span>`
+            : '';
+
+        let statusHtml = '';
+        let barClass = '';
+        if (r.state === 'full') {
+            barClass = 'bar-full';
+            statusHtml = `
+                <div class="att-status-main is-full">최대치 도달</div>
+                <div class="att-status-sub">${model.maxDays}일 쌓임 · 출석 권장</div>
+            `;
+        } else if (r.state === 'done') {
+            barClass = 'bar-done';
+            statusHtml = `
+                <div class="att-status-main is-done">오늘 출석함</div>
+                <div class="att-status-sub">내일부터 다시 누적</div>
+            `;
+        } else if (r.state === 'norecord') {
+            barClass = 'bar-normal';
+            statusHtml = `
+                <div class="att-status-main is-norecord">기록 없음</div>
+                <div class="att-status-sub">첫 출석 1일</div>
+            `;
+        } else {
+            barClass = r.pct >= 75 ? 'bar-warn' : 'bar-normal';
+            statusHtml = `
+                <div class="att-status-main is-normal">${r.rem}일 남음</div>
+                <div class="att-status-sub">${r.days}일 쌓임 / 최대 ${model.maxDays}일</div>
+            `;
+        }
+
+        const cardClick = `onclick="openPersonalCharPopup(${c.slotNum}, 'basic')" title="클릭 시 ${c.name} 상세 정보 팝업"`;
+        return `
+            <div class="att-char-row state-${r.state}" ${cardClick}>
+                <div class="att-char-head">
+                    <div class="att-char-avatar">${avatarHtml}</div>
+                    <div class="att-char-ident">
+                        <div class="att-char-name">${c.name}</div>
+                        <div class="att-char-meta">Lv.${formatNumber(c.level)} · ${formatYyyymmddShort(r.last)}</div>
+                    </div>
+                </div>
+                <div class="att-char-bar-wrap">
+                    <div class="att-char-bar-fill ${barClass}" style="width: ${r.state === 'done' ? 0 : r.pct}%"></div>
+                </div>
+                <div class="att-char-status">
+                    ${statusHtml}
+                </div>
+                ${storedBadge ? `<div class="att-char-pills">${storedBadge}</div>` : ''}
+            </div>
+        `;
+    }).join('');
+}
+
+function setAttendanceFilter(filterKey) {
+    currentAttendanceFilter = filterKey;
+    const container = columns['attendance'];
+    if (!container || !latestAttendanceModel) return;
+
+    container.querySelectorAll('.att-filter-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filterKey);
+    });
+    const grid = container.querySelector('#att-char-grid');
+    if (grid) {
+        grid.innerHTML = buildAttendanceCharRowsHtml(latestAttendanceModel, filterKey);
+    }
+}
+window.setAttendanceFilter = setAttendanceFilter;
+
+function renderAttendanceTab(data, chars, totalLinkPoints) {
+    const container = columns['attendance'];
+    if (!container) return;
+
+    const model = parseAttendanceData(data, chars, totalLinkPoints);
+    latestAttendanceModel = model;
+    currentAttendanceFilter = 'all';
+
+    // 1. 달력 셀 생성
+    const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+    const weekdayHeaderHtml = weekdays.map((w, idx) => {
+        const cls = idx === 0 ? 'sun' : (idx === 6 ? 'sat' : '');
+        return `<div class="att-cal-dow ${cls}">${w}</div>`;
+    }).join('');
+
+    let cellsHtml = '';
+    for (let i = 0; i < model.firstDow; i++) {
+        cellsHtml += `<div class="att-cal-cell is-empty"></div>`;
+    }
+    for (let d = 1; d <= model.daysInMonth; d++) {
+        const dow = (model.firstDow + d - 1) % 7;
+        const dowCls = dow === 0 ? 'sun' : (dow === 6 ? 'sat' : '');
+        const attended = model.attendedDays[d];
+        const isToday = (d === model.T);
+        const isPast = (d < model.T);
+        const isFuture = (d > model.T);
+
+        let stateCls = '';
+        let markerHtml = '';
+        if (attended) {
+            stateCls = 'is-attended';
+            markerHtml = `<span class="att-cal-star" title="${model.M}월 ${d}일 출석 완료">★</span>`;
+        } else if (isToday) {
+            stateCls = 'is-today-pending';
+            markerHtml = `<span class="att-cal-today-lbl">오늘</span>`;
+        } else if (isPast) {
+            stateCls = 'is-missed';
+            markerHtml = `<span class="att-cal-miss-lbl">-</span>`;
+        } else if (isFuture) {
+            stateCls = 'is-future';
+            markerHtml = '';
+        }
+
+        const todayRingCls = isToday ? 'is-today' : '';
+        cellsHtml += `
+            <div class="att-cal-cell ${dowCls} ${stateCls} ${todayRingCls}">
+                <span class="att-cal-day">${d}</span>
+                <div class="att-cal-mark">${markerHtml}</div>
+            </div>
+        `;
+    }
+
+    // 2. 누적 보상 마일스톤 생성
+    const rewardPct = Math.min(100, Math.round((Math.min(model.monthCount, 28) / 28) * 100));
+    const milestonesHtml = model.milestones.map(ms => {
+        let statusLbl = ms.reward;
+        if (ms.claimed) statusLbl = '✔ 수령 완료';
+        else if (ms.claimable) statusLbl = '🎁 받기 가능';
+        return `
+            <div class="att-ms-card status-${ms.status}">
+                <div class="att-ms-days">${ms.days}일</div>
+                <div class="att-ms-label">${statusLbl}</div>
+            </div>
+        `;
+    }).join('');
+
+    // 3. 연속 출석 툴팁 (자동 리셋 안내)
+    const streakSub = (model.effectiveStreak === 0 && model.rawStreak > 0)
+        ? `<span class="att-tile-sub">직전 기록 ${model.rawStreak}일 (미접속 초기화)</span>`
+        : `<span class="att-tile-sub">한국 시간(KST) 기준</span>`;
+
+    const autoAttendBanner = model.isAutoAttend
+        ? `<div class="att-auto-pill">⚡ 총 링크 5억 이상 — 캐릭터 접속 시 자동 출석 적용</div>`
+        : '';
+
+    const monthEmptyNote = !model.isCurrentMonth
+        ? '이번 달 출석 기록이 아직 없습니다. '
+        : '';
+
+    const gradeName = (typeof TT_GRADE_MAPPING !== 'undefined' && TT_GRADE_MAPPING[model.ttType])
+        ? TT_GRADE_MAPPING[model.ttType]
+        : `계급 ${model.ttType}`;
+
+    container.innerHTML = `
+        <div class="att-dashboard">
+            <!-- 상단: 달력 + 요약/누적보상 -->
+            <div class="att-top-grid">
+                <!-- 좌측: 우리 스타일 네온 월간 출석 달력 -->
+                <div class="att-panel att-calendar-card">
+                    <div class="att-panel-head">
+                        <div class="att-cal-title">
+                            <span class="att-cal-ym">${model.Y}년 ${model.M}월</span>
+                            <span class="att-cal-badge">출석 ${model.monthCount}일</span>
+                        </div>
+                        <div class="att-cal-legend">
+                            <span class="leg-item"><i class="leg-dot attended"></i>출석</span>
+                            <span class="leg-item"><i class="leg-dot today"></i>오늘</span>
+                            <span class="leg-item"><i class="leg-dot missed"></i>미출석</span>
+                        </div>
+                    </div>
+                    <div class="att-cal-grid">
+                        ${weekdayHeaderHtml}
+                        ${cellsHtml}
+                    </div>
+                    <div class="att-cal-caption">${monthEmptyNote}마지막 저장 기준이며, 달력은 한국 시간(KST) 오늘 날짜를 사용합니다.</div>
+                </div>
+
+                <!-- 우측: 출석 현황 요약 + 누적 보상 -->
+                <div class="att-panel att-summary-panel">
+                    <div class="att-panel-head">
+                        <span class="att-panel-title">📊 계정 출석 요약</span>
+                        <span class="att-cap-badge" title="기본 14일 + ${gradeName}(+${model.ttType}일)">미출석 상한 ${model.maxDays}일</span>
+                    </div>
+
+                    <div class="att-kpi-grid">
+                        <div class="att-kpi-tile">
+                            <span class="att-tile-label">🔥 연속 출석</span>
+                            <span class="att-tile-val val-gold">${model.effectiveStreak}일</span>
+                            ${streakSub}
+                        </div>
+                        <div class="att-kpi-tile">
+                            <span class="att-tile-label">📆 이번 달 출석</span>
+                            <span class="att-tile-val val-cyan">${model.monthCount}일</span>
+                            <span class="att-tile-sub">${model.Y}년 ${model.M}월 기준</span>
+                        </div>
+                        <div class="att-kpi-tile">
+                            <span class="att-tile-label">🕒 마지막 출석</span>
+                            <span class="att-tile-val val-white">${formatYyyymmddDot(model.attLast)}</span>
+                            <span class="att-tile-sub">계정 최근 출석일</span>
+                        </div>
+                        <div class="att-kpi-tile">
+                            <span class="att-tile-label">🎁 누적 보상</span>
+                            <span class="att-tile-val val-green">${model.claimedCount} / 4</span>
+                            <span class="att-tile-sub">7 · 14 · 21 · 28일</span>
+                        </div>
+                    </div>
+
+                    <div class="att-reward-box">
+                        <div class="att-reward-head">
+                            <span>🏆 누적 출석 보상</span>
+                            <span class="att-reward-prog-text">${Math.min(model.monthCount, 28)} / 28일 (${rewardPct}%)</span>
+                        </div>
+                        <div class="att-reward-bar">
+                            <div class="att-reward-bar-fill" style="width: ${rewardPct}%"></div>
+                        </div>
+                        <div class="att-ms-grid">
+                            ${milestonesHtml}
+                        </div>
+                    </div>
+
+                    ${autoAttendBanner}
+                    <div class="att-ingame-note">※ 출석하기 및 누적 보상 수령은 인게임에서 진행됩니다.</div>
+                </div>
+            </div>
+
+            <!-- 중단: v22 보관된 출석 배너 -->
+            <div class="att-pending-banner">
+                <div class="att-pend-left">
+                    <span class="att-pend-icon">📦</span>
+                    <div>
+                        <div class="att-pend-label">보관된 출석</div>
+                        <div class="att-pend-total">${model.totalPending}회</div>
+                    </div>
+                </div>
+                <div class="att-pend-desc">
+                    「모든 캐릭터 출석」 기능으로 쌓인 출석입니다. 해당 캐릭터로 접속하면 누적 횟수만큼 드래곤볼 성구 · 출석 이벤트 보상을 한 번에 수령합니다.
+                    <span class="att-pend-cap">(캐릭터별 최대 ${model.maxDays}회)</span>
+                </div>
+                <div class="att-pend-right">
+                    <span class="att-pend-chars">${model.pendingCharCount}개 캐릭터</span>
+                </div>
+            </div>
+
+            <!-- 하단: 캐릭터별 출석 관리 -->
+            <div class="att-panel att-chars-panel">
+                <div class="att-chars-head">
+                    <div class="att-chars-title-wrap">
+                        <h3 class="att-chars-title">👥 캐릭터별 출석 현황</h3>
+                        <span class="att-chars-sub">최대치 도달 · 남은 일수 적은 순으로 자동 정렬 (클릭 시 상세 정보)</span>
+                    </div>
+                    <div class="att-filter-bar">
+                        <button type="button" class="att-filter-btn active" data-filter="all" onclick="setAttendanceFilter('all')">전체 <b>${model.counts.all}</b></button>
+                        <button type="button" class="att-filter-btn filter-full" data-filter="full" onclick="setAttendanceFilter('full')">🔴 최대치 도달 <b>${model.counts.full}</b></button>
+                        <button type="button" class="att-filter-btn filter-wait" data-filter="pending_att" onclick="setAttendanceFilter('pending_att')">🟡 미출석 <b>${model.counts.pending_att}</b></button>
+                        <button type="button" class="att-filter-btn filter-stored" data-filter="stored" onclick="setAttendanceFilter('stored')">📦 보관출석 <b>${model.counts.stored}</b></button>
+                        <button type="button" class="att-filter-btn filter-done" data-filter="done" onclick="setAttendanceFilter('done')">🟢 오늘 출석 <b>${model.counts.done}</b></button>
+                    </div>
+                </div>
+                <div id="att-char-grid" class="att-char-grid">
+                    ${buildAttendanceCharRowsHtml(model, 'all')}
+                </div>
+            </div>
+        </div>
+    `;
+}
