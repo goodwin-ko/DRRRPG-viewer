@@ -86,7 +86,12 @@ const HERO_NAME_TO_SLOT = {
     '킹 베지터': 63, '킹베지터': 63, '베지터왕': 63,
     '로드 슬러그': 64, '로드슬러그': 64, '슬러그': 64,
     '블랙 오공': 65, '블랙오공': 65, '오공블랙': 65,
-    '자마스': 66, '자미스': 66, '합체자마스': 66
+    '자마스': 66, '자미스': 66, '합체자마스': 66,
+    // 10행 (v22 신규 영웅)
+    '보자크': 67, '보자크풀파워': 67,
+    '인조인간 21호': 68, '인조인간21호': 68, '21호': 68, '진마인21호': 68,
+    '랭커 케일': 69, '랭커케일': 69,
+    '케일': 70
 };
 
 /**
@@ -145,6 +150,19 @@ function getHeroSlotByName(name) {
     if (clean.includes('슬러그')) {
         return 64;
     }
+    // 9. 보자크 (67)
+    if (clean.includes('보자크')) {
+        return 67;
+    }
+    // 10. 인조인간 21호 (68)
+    if (clean.includes('21호')) {
+        return 68;
+    }
+    // 11. 랭커 케일 (69) vs 케일 (70)
+    if (clean.includes('케일')) {
+        if (clean.includes('랭커')) return 69;
+        return 70;
+    }
 
     // 일반 캐릭터 부분 일치 (키 길이 내림차순 검사, 역방향 검사는 제외하여 오매칭 방지)
     const sortedEntries = Object.entries(HERO_NAME_TO_SLOT)
@@ -161,10 +179,10 @@ function getHeroSlotByName(name) {
  */
 function getHeroIconUrl(name, slotNum) {
     let slot = parseInt(slotNum);
-    if (!slot || isNaN(slot) || slot < 1 || slot > 66) {
+    if (!slot || isNaN(slot) || slot < 1 || slot > 70) {
         slot = getHeroSlotByName(name);
     }
-    if (slot && slot >= 1 && slot <= 66) {
+    if (slot && slot >= 1 && slot <= 70) {
         return `images/heroes/${slot}.png`;
     }
     return null;

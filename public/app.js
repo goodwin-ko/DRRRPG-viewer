@@ -237,7 +237,11 @@ const LINK_NAME_MAPPING = {
     63: '킹 베지터',
     64: '로드 슬러그',
     65: '블랙 오공',
-    66: '자마스'
+    66: '자마스',
+    67: '보자크',
+    68: '인조인간 21호',
+    69: '랭커 케일',
+    70: '케일'
 };
 
 // Friend ID to Name Mapping (캐릭터 슬롯과 번호가 다름)
@@ -792,7 +796,8 @@ const columnSections = {
     other: document.getElementById('col-other').closest('.grid-column'),
     link: document.getElementById('col-link').closest('.grid-column'),
     rank: document.getElementById('col-rank').closest('.grid-column'),
-    'frame-equip': document.getElementById('col-frame-equip')?.closest('.grid-column')
+    'frame-equip': document.getElementById('col-frame-equip')?.closest('.grid-column'),
+    info: document.getElementById('col-info')?.closest('.grid-column')
 };
 
 // Switch active category tab
@@ -812,7 +817,7 @@ function switchTab(category) {
     // 2. Toggle active class on column sections
     for (let key in columnSections) {
         if (columnSections[key]) {
-            const isRankTab = ['user-rank', 'contrib-rank', 'passion-rank'].includes(category);
+            const isRankTab = ['user-rank', 'contrib-rank', 'passion-rank', 'tower-rank'].includes(category);
             const isMatch = (key === category) || (key === 'rank' && isRankTab);
             if (isMatch) {
                 columnSections[key].classList.add('active');
@@ -1769,7 +1774,7 @@ function createLinkPointsCard(data) {
     linkGrid.className = 'link-points-grid';
 
     let totalLinkPoints = 0;
-    for (let i = 1; i <= 66; i++) {
+    for (let i = 1; i <= 70; i++) {
         const charName = LINK_NAME_MAPPING[i] || `캐릭터 ${i}`;
         const val = parseInt(data[`LINK_${i}`]) || 0;
         totalLinkPoints += val;
@@ -2003,13 +2008,17 @@ function createCharacterCard(char) {
     `;
     card.appendChild(bottomStats);
 
-    // 보조 정보 (블다 밑: 서포터, 피규어, 배낭이름)
+    // 보조 정보 (블다 밑: 서포터, 피규어, 배낭이름, 무한탑)
     const auxBlock = document.createElement('div');
     auxBlock.className = 'char-aux-block';
+    const towerRowHtml = (char.towerBest && char.towerBest > 0)
+        ? `<div class="char-aux-row"><span class="stat-label">🗼 무한탑:</span> <span class="stat-value val-tower">최고 ${formatNumber(char.towerBest)}층</span></div>`
+        : '';
     auxBlock.innerHTML = `
         <div class="char-aux-row"><span class="stat-label">서포터:</span> <span class="stat-value val-supporter">${char.supporterName || '-'}</span></div>
         <div class="char-aux-row"><span class="stat-label">피규어:</span> <span class="stat-value val-figure">${char.figureName || '-'}</span></div>
         <div class="char-aux-row"><span class="stat-label">배낭:</span> <span class="stat-value val-bagname">${char.bagName || '-'}</span></div>
+        ${towerRowHtml}
     `;
     card.appendChild(auxBlock);
 
@@ -2021,25 +2030,29 @@ async function updatePlayerRanksInHeader(nickname) {
     const userRankVal = document.getElementById('header-user-rank');
     const contribRankVal = document.getElementById('header-contrib-rank');
     const passionRankVal = document.getElementById('header-passion-rank');
+    const towerRankVal = document.getElementById('header-tower-rank');
     
     // Set default empty state to "--"
     if (userRankVal) userRankVal.textContent = '--';
     if (contribRankVal) contribRankVal.textContent = '--';
     if (passionRankVal) passionRankVal.textContent = '--';
+    if (towerRankVal) towerRankVal.textContent = '--';
 
     try {
         const cleanNickname = nickname.toLowerCase().trim();
         
-        // Fetch all three boards in parallel
-        const [resUser, resContrib, resPassion] = await Promise.all([
-            fetch('/api/rankings?board=' + encodeURIComponent('유저랭킹')).then(r => r.json()),
-            fetch('/api/rankings?board=' + encodeURIComponent('기여랭킹')).then(r => r.json()),
-            fetch('/api/rankings?board=' + encodeURIComponent('열정랭킹')).then(r => r.json())
+        // Fetch all four boards in parallel
+        const [resUser, resContrib, resPassion, resTower] = await Promise.all([
+            fetch('/api/rankings?board=' + encodeURIComponent('유저랭킹')).then(r => r.json()).catch(() => ({})),
+            fetch('/api/rankings?board=' + encodeURIComponent('기여랭킹')).then(r => r.json()).catch(() => ({})),
+            fetch('/api/rankings?board=' + encodeURIComponent('열정랭킹')).then(r => r.json()).catch(() => ({})),
+            fetch('/api/rankings?board=' + encodeURIComponent('무한탑랭킹')).then(r => r.json()).catch(() => ({}))
         ]);
 
         let userRank = -1;
         let contribRank = -1;
         let passionRank = -1;
+        let towerRank = -1;
 
         if (resUser.success && resUser.rankings) {
             const found = resUser.rankings.find(r => r.nicname.toLowerCase().trim() === cleanNickname);
@@ -2053,6 +2066,10 @@ async function updatePlayerRanksInHeader(nickname) {
             const found = resPassion.rankings.find(r => r.nicname.toLowerCase().trim() === cleanNickname);
             if (found) passionRank = found.rank;
         }
+        if (resTower.success && resTower.rankings) {
+            const found = resTower.rankings.find(r => r.nicname.toLowerCase().trim() === cleanNickname);
+            if (found) towerRank = found.rank;
+        }
 
         // Render values
         if (userRankVal) {
@@ -2063,6 +2080,9 @@ async function updatePlayerRanksInHeader(nickname) {
         }
         if (passionRankVal) {
             passionRankVal.textContent = passionRank !== -1 ? `${passionRank}위` : '--';
+        }
+        if (towerRankVal) {
+            towerRankVal.textContent = towerRank !== -1 ? `${towerRank}위` : '--';
         }
     } catch (e) {
         console.error("Failed to update player ranks in header:", e);
@@ -2149,7 +2169,8 @@ async function fetchAndRenderLogs(nicName) {
         window.currentSearchNicName = result.nicName;
         updatePlayerRanksInHeader(result.nicName);
 
-        const rankScore = data.RANK_SCORE || 0;
+        const rawRankScore = parseInt(data.RANK_SCORE) || 0;
+        const rankScore = rawRankScore < 0 ? (rawRankScore + 4294967296) : rawRankScore;
         
         // Render TT_TYPE1 (등급) in place of player-tier (removing Bronze/Diamond tiers)
         const ttType = data.TT_TYPE1 !== undefined ? data.TT_TYPE1 : '-';
@@ -2180,7 +2201,9 @@ async function fetchAndRenderLogs(nicName) {
         }
 
         document.getElementById('stat-special-point').textContent = formatNumber(data.SPECIAL_POINT || 0);
-        document.getElementById('stat-angel-point').textContent = formatNumber(data.AP || 0);
+        const angelPointVal = data.ANGEL_POINT !== undefined ? (parseInt(data.ANGEL_POINT) || 0) : (parseInt(data.AP) || 0);
+        const angelTierLabel = angelPointVal >= 1500 ? '세라핌' : (angelPointVal >= 700 ? '대천사' : (angelPointVal >= 300 ? '수호천사' : (angelPointVal >= 100 ? '견습천사' : '')));
+        document.getElementById('stat-angel-point').textContent = angelTierLabel ? `${formatNumber(angelPointVal)} (${angelTierLabel})` : formatNumber(angelPointVal);
         document.getElementById('stat-rank-score').textContent = formatNumber(rankScore);
         document.getElementById('stat-season-point').textContent = formatNumber(data.SP || 0);
         document.getElementById('stat-rank-point').textContent = formatNumber(data.RANK_POINT || 0);
@@ -2398,6 +2421,8 @@ async function fetchAndRenderLogs(nicName) {
                     const supporterName = getSupporterName(supporterId);
                     const figureName = getFigureName(figureId);
                     const bagName = getBagSkinName(bagSkinId);
+                    const dbtfArr = data.DBTF ? decodeBase64ToArray(data.DBTF).map(v => parseInt(v) || 0) : [];
+                    const towerBest = (slotNumInt > 0 && slotNumInt <= dbtfArr.length) ? (dbtfArr[slotNumInt - 1] || 0) : 0;
 
                     const gold = d1.length > 0 ? (parseInt(d1[0]) || 0) : 0;
                     const goldBars = d1.length > 1 ? (parseInt(d1[1]) || 0) : 0;
@@ -2465,6 +2490,7 @@ async function fetchAndRenderLogs(nicName) {
                         supporterName,
                         figureName,
                         bagName,
+                        towerBest,
                         maxOwnStat,
                         maxFriendStat,
                         gold,
@@ -2785,8 +2811,13 @@ async function fetchAndRenderRankings(boardName = '유저랭킹') {
         let titleEmoji = '🏆';
         if (boardName === '기여랭킹') titleEmoji = '🎖️';
         else if (boardName === '열정랭킹') titleEmoji = '🔥';
+        else if (boardName === '무한탑랭킹') titleEmoji = '🗼';
 
-        const boardTitle = boardName === '유저랭킹' ? '유저 랭킹' : boardName === '기여랭킹' ? '기여 랭킹' : '열정 랭킹';
+        const boardTitle = boardName === '유저랭킹' ? '유저 랭킹'
+            : boardName === '기여랭킹' ? '기여 랭킹'
+            : boardName === '열정랭킹' ? '열정 랭킹'
+            : boardName === '무한탑랭킹' ? '무한탑 랭킹'
+            : boardName;
 
         slices.forEach(slice => {
             const subRankings = rankings.slice(slice.range[0], slice.range[1]);
@@ -2820,6 +2851,7 @@ async function fetchAndRenderRankings(boardName = '유저랭킹') {
             let scoreHeader = '랭킹점수';
             if (boardName === '기여랭킹') scoreHeader = '기여도';
             else if (boardName === '열정랭킹') scoreHeader = '열정점수';
+            else if (boardName === '무한탑랭킹') scoreHeader = '최고층';
 
             thead.innerHTML = `
                 <tr>
@@ -2915,9 +2947,15 @@ window.addEventListener('DOMContentLoaded', () => {
                 fetchAndRenderRankings('기여랭킹');
             } else if (category === 'passion-rank') {
                 fetchAndRenderRankings('열정랭킹');
+            } else if (category === 'tower-rank') {
+                fetchAndRenderRankings('무한탑랭킹');
             } else if (category === 'frame-equip') {
                 if (typeof window.renderFrameEquip === 'function') {
                     window.renderFrameEquip();
+                }
+            } else if (category === 'info') {
+                if (typeof window.renderInfoTab === 'function') {
+                    window.renderInfoTab();
                 }
             }
         });
@@ -3711,9 +3749,9 @@ function parsePendingAttendanceMap(data) {
         });
     }
 
-    // 2. 슬롯별 키 지원 (ATT_PEND_1, ATT_STORED_1 등)
+    // 2. 슬롯별 키 지원 (DBAP_1, ATT_PEND_1, ATT_STORED_1 등 — v22 실제 키는 DBAP_{slot})
     for (const key in data) {
-        const m = key.match(/^ATT_(?:PEND|STORED)_(\d+)$/i);
+        const m = key.match(/^(?:DBAP|ATT_(?:PEND|STORED))_(\d+)$/i);
         if (m) {
             const slot = parseInt(m[1]);
             const num = parseInt(data[key]) || 0;
@@ -3884,8 +3922,12 @@ function buildAttendanceCharRowsHtml(model, filterKey) {
             : `<span class="att-avatar-fallback">${(c.name || '?').slice(0, 1)}</span>`;
 
         const storedBadge = r.pend > 0
-            ? `<span class="att-stored-pill ${r.pend >= model.maxDays ? 'is-max' : ''}">📦 보관 출석 ${r.pend}회${r.pend >= model.maxDays ? ' · 최대' : ''}</span>`
+            ? `<span class="att-stored-pill ${r.pend >= model.maxDays ? 'is-max' : ''}">📦 보관 ${r.pend}회${r.pend >= model.maxDays ? '·최대' : ''}</span>`
             : '';
+        const towerBadge = (c.towerBest && c.towerBest > 0)
+            ? `<span class="att-tower-pill">🗼 ${formatNumber(c.towerBest)}층</span>`
+            : '';
+        const pillsHtml = (storedBadge || towerBadge) ? `<div class="att-char-pills">${storedBadge}${towerBadge}</div>` : '';
 
         let statusHtml = '';
         let barClass = '';
@@ -3931,7 +3973,7 @@ function buildAttendanceCharRowsHtml(model, filterKey) {
                 <div class="att-char-status">
                     ${statusHtml}
                 </div>
-                ${storedBadge ? `<div class="att-char-pills">${storedBadge}</div>` : ''}
+                ${pillsHtml}
             </div>
         `;
     }).join('');
@@ -4147,3 +4189,763 @@ function renderAttendanceTab(data, chars, totalLinkPoints) {
         </div>
     `;
 }
+
+
+// ═══════════════════════════════════════════════════════════════
+//  📖 정보 탭 (v22 조합법 · 각성책 드랍처 · 캐릭터 조각 획득처)
+// ═══════════════════════════════════════════════════════════════
+let currentInfoSubTab = 'recipes';
+let currentInfoSearch = '';
+
+const INFO_RECIPES = [
+    {
+        category: '🏆 프레임 장비 명예 조합',
+        tag: '명예 조합',
+        items: [
+            {
+                name: '랭커의 왕좌 문장',
+                grade: 'mythic',
+                ingredients: '랭커의 휘장 + 랭커의 훈장 + 랭커의 배지',
+                where: '프레임 창 강화 버튼 옆 「명예 조합」 (재료 중 최고 강화 단계 계승 · 되돌리기 불가)',
+                effect: '트뎀 +20% · 받트뎀 -10% · 경험치/드랍 +60% · 공속 +45% · 랭킹pt 1당 트뎀 +0.2%(최대 50%) · 다른 프레임 옵션 +10% · 이속 +75 · 더블크리 +3% · 프레임 드랍 +30% · 드랍 수치 +10%'
+            },
+            {
+                name: '천하제일 무도회 우승 트로피',
+                grade: 'mythic',
+                ingredients: '챔피언의 휘장 + 훈장 + 수호 문장 + 왕관 + 천하제일 챔피언 벨트',
+                where: '프레임 창 「명예 조합」 (인벤/장착/보관함 재료 모두 사용 가능 · 최고 강화 계승)',
+                effect: '트뎀 +35% · 받트뎀 -15% · 더블크리 +10% / 데미지 +100% · 공속 +50% · 트뎀 최종 ×1.5 · 받트뎀 최종 ×0.7 · 힘/민/지 +800만 · 세트 +1 · 다른 프레임 옵션 +20% · 퓨전 지속 +60초 / 데미지 +100% · 프레임 드랍 +60% · 고유 2배'
+            }
+        ]
+    },
+    {
+        category: '⚔️ 장비 승급 · 강화 · 교환 조합',
+        tag: '장비 / 교환',
+        items: [
+            {
+                name: '친구 전용 프레임 장비 승급',
+                grade: 'unique',
+                ingredients: '같은 친구 장비 3개 + 신기루 가루',
+                where: '장비창 「승급」 버튼 (강화 단계 계승)',
+                effect: '수련 동료(30%) → 정예 전우(60%) → 맹우의 결속(100%) 단계 상승 (계열별 2·4세트 효과)'
+            },
+            {
+                name: '개발용 헬멧 +5 [유물]',
+                grade: 'relic',
+                ingredients: '개발용 헬멧 +4 + 블루 다이아 10개 (성공 확률 3%)',
+                where: '아이템 강화 / 조합',
+                effect: '트뎀 +15% · 받트뎀 -5% · 경험치/드랍률 +20% · 공속 +28% · 프레임 장비 수치 상승'
+            },
+            {
+                name: '신화 세트 「로제」 교환',
+                grade: 'mythic',
+                ingredients: '신화 조각 200개',
+                where: '채팅 명령어 "-신화교환" ("-신화조각"으로 보유량 확인 / 잔상 영웅↑ 분해 10% · 균열 첫 클리어 50개)',
+                effect: '신화 세트 로제 장비 1개 획득 (영웅~신화 등급 · 신화는 옵션 5줄 고정 · 3/6/9세트 효과)'
+            },
+            {
+                name: '오룡의 팬티 컬렉션 & 교환 (v22 이벤트)',
+                grade: 'event',
+                ingredients: '오룡의 쪽지[Event] 300개(18호/치치/런치/컬렉션 조합서) · 500개(브루마) · 800개(제국군) · 1,000개(한정 산타 부르마)',
+                where: '마을 오룡 NPC (창고존 지급)',
+                effect: '산타 부르마의 팬티: 스페셜 도감 S.9 등록 (트뎀 +5% · 더블 크리 확률 +0.5%)'
+            },
+            {
+                name: '명절 선물세트 → 자동 선두콩 전환',
+                grade: 'standard',
+                ingredients: '명절 선물세트 1개 → 자동 선두콩 1개 (1:1)',
+                where: '채팅 "-선물선두" 입력 후 30초 내 "-선물선두 확인" (되돌리기 불가)',
+                effect: '보유한 명절 선물세트를 자동 선두콩으로 충전'
+            }
+        ]
+    },
+    {
+        category: '🌟 신규 영웅 해금 · 특수 각성 · 최종 전직',
+        tag: '특수 각성',
+        items: [
+            {
+                name: '영웅 「보자크」 해금',
+                grade: 'unique',
+                ingredients: '레드콩 1개 + 자마스 보유',
+                where: '이벤트 상점 영웅 탭',
+                effect: '전투력 영웅 · 랭킹 점수 연동 / Lv3,000 + 기 12단계 이상 「풀파워!!」 변신 (아군 트뎀 지휘 +400%)'
+            },
+            {
+                name: '인조인간 슈퍼 17호',
+                grade: 'unique',
+                ingredients: '인조인간 17호 Lv5,000 + 각성책:17호 Lv101 + 인조인간 슈퍼 17호[조각] (헬타임존)',
+                where: '자마스 특수 각성 NPC',
+                effect: '인조인간 17호 특수 각성 (고유 반지 착용 시 기 감소 없음)'
+            },
+            {
+                name: '인조인간 18호 [2차 각성]',
+                grade: 'unique',
+                ingredients: '각성책:인조인간 18호 Lv100',
+                where: '전직 / 각성 NPC',
+                effect: '신규 외형 · 능력치 ×10 · 2차 전용 스킬 4종'
+            },
+            {
+                name: '진 · 마인 21호 (랭커 영웅)',
+                grade: 'mythic',
+                ingredients: '랭킹 30위 이내(인조인간 21호) + 각성책:21호 Lv100 + 진·마인 21호[조각] 100개 + 블루 다이아 1개',
+                where: '특수 각성 (각성책 최대 Lv200 확장)',
+                effect: 'Lv101부터 「진 · 마인 21호」 변신 가능 (인조인간 연구소에서 각성책 드랍)'
+            },
+            {
+                name: '슈퍼 베이비',
+                grade: 'mythic',
+                ingredients: '퀘스트 「츠플 왕의 부활」 완료 + 각성책:베이비 Lv150 + 츠플 왕의 핵 착용 + 슈퍼 베이비[조각] 100개 + 블루 다이아 1개',
+                where: '자마스 「각성」 ("-츠플"로 퀘스트 확인: 투플 병사 300 → 헬타임존 Lv3 베이비 30 → 투플 보스 5)',
+                effect: 'Lv5,000 + 츠플 왕의 핵 착용 상태에서 「슈퍼 베이비」 변신 (초4 라인 상위)'
+            },
+            {
+                name: '그레이트 사이어우먼 비델',
+                grade: 'mythic',
+                ingredients: '각성책:비델 Lv200 + 그레이트 사이어우먼 비델[조각] 100개 + 블루 다이아 1개',
+                where: '자마스 「각성」',
+                effect: 'Lv5,000 이상 변신 · 저스티스 체인저 벨트(8색) 착용 시 8색 저스티스 변신 및 전용 개성 스킬'
+            },
+            {
+                name: '야구빠따 야무치',
+                grade: 'unique',
+                ingredients: '2차 각성 야무치 + 각성책:야무치 Lv200 + 홈런왕의 반지 착용',
+                where: '자마스 「각성」 (Lv101~200: 레벨당 200권, 성공 25%) / 반지: 시간의 균열',
+                effect: '홈런왕의 반지 착용 시 야구빠따 야무치 변신 (스킬 4개 진화 · 푸른 늑대의 반지 동시 착용 시 황금 늑대)'
+            }
+        ]
+    },
+    {
+        category: '🐾 피규어 진화 · 각성 · 공방 조합',
+        tag: '피규어 공방',
+        items: [
+            {
+                name: '피규어 진화 (2단 / 최종 / 메가)',
+                grade: 'standard',
+                ingredients: '2단: 피규어 Lv300 + 진화의 돌 1 / 최종: Lv1,500 + 진화의 돌 2 / 메가: Lv3,000 + 메가스톤 1',
+                where: '피규어 창 「보관함」',
+                effect: '받는 트뎀 감소 1단 5% → 2단 6% → 최종 7% → 메가 7.5% (+피규어 레벨당 0.005%)'
+            },
+            {
+                name: '후원 피규어 각성',
+                grade: 'relic',
+                ingredients: '해당 피규어 Lv5 (기라티나·아르세우스 9강) + 피규어 Lv3,000 + 블루/회색콩 1개 + 각성석 1개',
+                where: '후원 상점 피규어 탭 「피규어 각성」',
+                effect: '외형 변경(이로치 등) + 장착 효과 · 보유 효과 1단계 추가'
+            },
+            {
+                name: '피규어 공방 제작 (돌 / 알 / 갈림길 / 훈련)',
+                grade: 'standard',
+                ingredients: '진화의 돌: 조각 30 + 에너지 3,000 (주 3회) / 알: 조각 50 + 에너지 5,000 / 갈림길 변경: 조각 20 / 훈련(Lv+1): 에너지 1,000',
+                where: '피규어 창 「공방」',
+                effect: '피규어 진화·부화 재료 제작 및 레벨 육성 (레벨 바치기: Lv-100 → 조각 +10, Lv3,000↑)'
+            },
+            {
+                name: '포켓몬 피규어 66종 승급 (★1 → ★5 이로치)',
+                grade: 'unique',
+                ingredients: '해당 피규어 조각 50 / 100 / 150 / 200 + 금괴 10만 / 30만 / 100만 / 300만',
+                where: '피규어 창 「보관함」 (레이드/헬레이드 피규어 캡슐 획득)',
+                effect: '별 상승 시 포켓몬 진화 + 전용 타입 효과 강화 (투지/수호/행운), ★5 달성 시 이로치'
+            }
+        ]
+    },
+    {
+        category: '🚀 타임캡슐 우주선 & 헬타임캡슐 조합법',
+        tag: '타임캡슐',
+        items: [
+            {
+                name: '타임캡슐 우주선 LV1',
+                grade: 'standard',
+                ingredients: '바비디의 지팡이 + 시간의 보석 + 레드스톤',
+                where: '타임캡슐 우주선 조합 (입장 480초)',
+                effect: '드랍템: 사오공의 낡은 여의봉 · 도복 / 사오공의 여의봉 · 도복 · 가방'
+            },
+            {
+                name: '타임캡슐 우주선 LV2',
+                grade: 'standard',
+                ingredients: '타임캡슐 우주선 LV1 + 시간의 보석 + 블루스톤',
+                where: '타임캡슐 우주선 조합 (입장 480초)',
+                effect: '드랍템: 오천크스의 낡은 수련팔찌 · 낡은 갑옷 / 오천크스의 수련팔찌 · 갑옷 · 가방'
+            },
+            {
+                name: '타임캡슐 우주선 LV3',
+                grade: 'relic',
+                ingredients: '타임캡슐 우주선 LV2 + 시간의 보석 + 그린스톤',
+                where: '타임캡슐 우주선 조합 (입장 480초)',
+                effect: '드랍템: 쟈넨바의 낡은 팔찌 · 낡은 신발 / 쟈넨바의 팔찌 · 신발 · 보석'
+            },
+            {
+                name: '타임캡슐 우주선 LV4',
+                grade: 'relic',
+                ingredients: '타임캡슐 우주선 LV3 + 시간의 보석 + 레드스톤',
+                where: '타임캡슐 우주선 조합 (입장 480초)',
+                effect: '드랍템: 쟈넨바의 낡은 팔찌LV2 · 낡은 신발LV2 / 쟈넨바의 팔찌LV2 · 신발LV2 · 보석LV2'
+            },
+            {
+                name: '헬타임캡슐 우주선 LV1',
+                grade: 'unique',
+                ingredients: '쟈넨바의 보석 + 쟈넨바의 보석LV2 + 오천크스의 가방 + 사오공의 가방 + 변화의 보석',
+                where: '헬타임캡슐 우주선 조합 (입장 480초)',
+                effect: '드랍템: 베이비의 팔찌 · 신발 · 보석'
+            },
+            {
+                name: '헬타임캡슐 우주선 LV2',
+                grade: 'mythic',
+                ingredients: '베이비의 팔찌 + 베이비의 신발 + 베이비의 보석 + 헬타임캡슐 우주선 LV1',
+                where: '헬타임캡슐 우주선 조합 (입장 480초)',
+                effect: '드랍템: 베이비의 팔찌LV2 · 신발LV2 · 보석LV2'
+            }
+        ]
+    }
+];
+
+const INFO_AWAKENING_BOOKS = [
+    {
+        group: '필드 보스',
+        place: '슈퍼 갈릭 주니어',
+        rateNote: '필드 보스',
+        books: ['카카로트', '야무치 (최대 Lv200)', '크리링', '비델 (최대 Lv200)', '미스터 사탄 (최대 Lv50)', '천사 아리', '유린', '심벌']
+    },
+    {
+        group: '필드 보스',
+        place: '사이어인의 왕자 베지터',
+        rateNote: '필드 보스',
+        books: ['리쿰', '버터', '지스', '굴드', '캡틴 기뉴', '부르마', '도도리아 (최대 Lv200)', '자봉']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 학선인',
+        rateNote: '일반 2% · 보스 50%',
+        books: ['천진반', '블루장군', '박테리안 (최대 Lv200)', '우마왕 (최대 Lv200)', '인조인간 8호 (최대 Lv200)']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 로드 슬러그',
+        rateNote: '일반 2% · 보스 50%',
+        books: ['피콜로', '로드 슬러그', '네일', '하이야 드래곤']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 셀 퍼펙트',
+        rateNote: '일반 2% · 보스 50%',
+        books: ['어린 손오반 (최대 Lv50)', '셀', '인조인간 16호', '인조인간 17호', '인조인간 18호', '인조인간 19호', '인조인간 20호']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 닥터 위로',
+        rateNote: '일반 2% · 보스 50%',
+        books: ['무천도사', '인조인간 13호', '인조인간 14호 (최대 Lv200)', '인조인간 15호 (최대 Lv200)']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 빅게테스타',
+        rateNote: '일반 1% · 보스 50%',
+        books: ['쿠우라', '프리저', '메탈 쿠우라', '콜드대왕']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 바비디의 우주선',
+        rateNote: '일반 1% · 보스 50%',
+        books: ['데브라', '바비디', '마인부우', '야콩', '우부']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 저승 · 쟈넨바의 세계',
+        rateNote: '일반 2% · 보스 50%',
+        books: ['쟈넨바', '타피온', '파이크한']
+    },
+    {
+        group: '인스턴스 던전',
+        place: '인던 투플 행성',
+        rateNote: '일반 1% · 보스 50%',
+        books: ['베이비', '리루도', '팡']
+    },
+    {
+        group: '인스턴스 던전 (신규)',
+        place: '인던 인조인간 연구소',
+        rateNote: 'v22 신규 인던',
+        books: ['인조인간 21호 (신규 · 최대 Lv200)']
+    },
+    {
+        group: '타임캡슐 우주선',
+        place: '타임존 Lv1',
+        rateNote: '입장 480초',
+        books: ['라데츠', '내퍼', '버독', '농부']
+    },
+    {
+        group: '타임캡슐 우주선',
+        place: '타임존 Lv2',
+        rateNote: '입장 480초',
+        books: ['손오천', '트랭크스(어린)', '농부']
+    },
+    {
+        group: '타임캡슐 우주선',
+        place: '타임존 Lv3',
+        rateNote: '입장 480초',
+        books: ['타레스', '트랭크스(미래)', '농부']
+    },
+    {
+        group: '타임캡슐 우주선',
+        place: '타임존 Lv4',
+        rateNote: '베지터 확률 1.25% 상향',
+        books: ['베지터 (1.25%)', '킹 베지터', '농부']
+    },
+    {
+        group: '헬타임캡슐 우주선',
+        place: '헬타임존',
+        rateNote: '변경 없음 · 입장 480초',
+        books: ['블랙 오공']
+    }
+];
+
+const INFO_CHAR_SHARDS = [
+    {
+        tier: '헬타임존 Lv1 · Lv2 · Lv3 공통',
+        badge: 'Lv1 ~ Lv3',
+        tone: 'tier-all',
+        note: '초4 브로리 조각은 다른 조각 대비 1/4 확률',
+        shards: [
+            '골든 프리저', '초4 손오공', '초4 베지터', '로제 라데츠', '풀파워 셀',
+            '슈퍼 쟈넨바', '순수악 마인부우', '골든 쿠우라', '골든 콜드대왕',
+            '인조인간 슈퍼 17호', '벌크업 무천도사', '각성 미스틱손오반',
+            '로제3 블랙 오공', '초4 브로리 (1/4 확률)'
+        ]
+    },
+    {
+        tier: '헬타임존 Lv2 · Lv3 전용',
+        badge: 'Lv2 ~ Lv3',
+        tone: 'tier-mid',
+        note: 'v22 신규 특수 각성 캐릭터 조각',
+        shards: ['진 · 마인 21호', '그레이트 사이어우먼 비델']
+    },
+    {
+        tier: '헬타임존 Lv3 전용',
+        badge: 'Lv3 ONLY',
+        tone: 'tier-top',
+        note: '최상위 구간 전용 드랍 조각',
+        shards: ['골든 하이야 드래곤', '슈퍼 베이비']
+    }
+];
+
+function highlightInfoText(text, query) {
+    if (!query) return text;
+    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(new RegExp(`(${escaped})`, 'gi'), '<mark class="info-mark">$1</mark>');
+}
+
+function buildInfoRecipesHtml(query) {
+    const q = (query || '').trim().toLowerCase();
+    let html = '';
+    let matchTotal = 0;
+
+    INFO_RECIPES.forEach(sec => {
+        const filtered = sec.items.filter(it => {
+            if (!q) return true;
+            return (
+                sec.category.toLowerCase().includes(q) ||
+                it.name.toLowerCase().includes(q) ||
+                it.ingredients.toLowerCase().includes(q) ||
+                it.where.toLowerCase().includes(q) ||
+                it.effect.toLowerCase().includes(q)
+            );
+        });
+        if (filtered.length === 0) return;
+        matchTotal += filtered.length;
+
+        const cardsHtml = filtered.map(it => `
+            <div class="info-recipe-card grade-${it.grade}">
+                <div class="info-recipe-head">
+                    <span class="info-recipe-name">${highlightInfoText(it.name, query)}</span>
+                    <span class="info-recipe-tag">${sec.tag}</span>
+                </div>
+                <div class="info-recipe-row">
+                    <span class="info-lbl lbl-mat">📦 재료/조건</span>
+                    <span class="info-val">${highlightInfoText(it.ingredients, query)}</span>
+                </div>
+                <div class="info-recipe-row">
+                    <span class="info-lbl lbl-where">📍 위치/방법</span>
+                    <span class="info-val">${highlightInfoText(it.where, query)}</span>
+                </div>
+                <div class="info-recipe-row">
+                    <span class="info-lbl lbl-eff">✨ 주요 효과</span>
+                    <span class="info-val val-eff">${highlightInfoText(it.effect, query)}</span>
+                </div>
+            </div>
+        `).join('');
+
+        html += `
+            <div class="info-section-block">
+                <div class="info-sec-title">${sec.category} <span class="info-sec-cnt">${filtered.length}</span></div>
+                <div class="info-recipe-grid">${cardsHtml}</div>
+            </div>
+        `;
+    });
+
+    if (matchTotal === 0) {
+        return `<div class="info-empty">「${query}」에 해당하는 조합법이 없습니다.</div>`;
+    }
+    return html;
+}
+
+function buildInfoBooksHtml(query) {
+    const q = (query || '').trim().toLowerCase();
+    const filtered = INFO_AWAKENING_BOOKS.filter(loc => {
+        if (!q) return true;
+        return (
+            loc.place.toLowerCase().includes(q) ||
+            loc.group.toLowerCase().includes(q) ||
+            loc.books.some(b => b.toLowerCase().includes(q))
+        );
+    });
+
+    const tipBanner = `
+        <div class="info-tip-banner">
+            <div>💡 <b>v22 각성책 재배치 안내</b>: 채팅 <code>-개인책</code>으로 보스별 원하는 각성책 1종만 골라 드랍 가능 · <code>-개인</code>에서 「다 올린 책 빼기」 설정 가능</div>
+            <div class="info-tip-sub">※ 최대 Lv50: 미스터 사탄, 어린 손오반 / 최대 Lv200 확장: 도도리아, 박테리안, 우마왕, 인조인간 14·15·8호, 야무치, 인조인간 21호</div>
+        </div>
+    `;
+
+    if (filtered.length === 0) {
+        return tipBanner + `<div class="info-empty">「${query}」에 해당하는 각성책/사냥터가 없습니다.</div>`;
+    }
+
+    const cardsHtml = filtered.map(loc => {
+        const chips = loc.books.map(b => {
+            const isMatch = q && b.toLowerCase().includes(q);
+            const isNew = b.includes('신규');
+            const isMax200 = b.includes('Lv200');
+            const cls = `${isMatch ? 'chip-match' : ''} ${isNew ? 'chip-new' : ''} ${isMax200 ? 'chip-lv200' : ''}`.trim();
+            return `<span class="info-book-chip ${cls}">${highlightInfoText(b, query)}</span>`;
+        }).join('');
+
+        return `
+            <div class="info-drop-card">
+                <div class="info-drop-head">
+                    <div>
+                        <div class="info-drop-group">${loc.group}</div>
+                        <div class="info-drop-place">${highlightInfoText(loc.place, query)}</div>
+                    </div>
+                    <span class="info-drop-rate">${loc.rateNote}</span>
+                </div>
+                <div class="info-chip-wrap">${chips}</div>
+            </div>
+        `;
+    }).join('');
+
+    return tipBanner + `<div class="info-drop-grid">${cardsHtml}</div>`;
+}
+
+function buildInfoShardsHtml(query) {
+    const q = (query || '').trim().toLowerCase();
+    const filtered = INFO_CHAR_SHARDS.filter(sec => {
+        if (!q) return true;
+        return (
+            sec.tier.toLowerCase().includes(q) ||
+            sec.shards.some(s => s.toLowerCase().includes(q))
+        );
+    });
+
+    if (filtered.length === 0) {
+        return `<div class="info-empty">「${query}」에 해당하는 캐릭터 조각이 없습니다.</div>`;
+    }
+
+    const cardsHtml = filtered.map(sec => {
+        const chips = sec.shards.map(s => {
+            const isMatch = q && s.toLowerCase().includes(q);
+            return `<span class="info-book-chip ${isMatch ? 'chip-match' : ''}">${highlightInfoText(s, query)}</span>`;
+        }).join('');
+        return `
+            <div class="info-shard-card ${sec.tone}">
+                <div class="info-drop-head">
+                    <div>
+                        <div class="info-drop-place">${sec.tier}</div>
+                        <div class="info-drop-group">${sec.note}</div>
+                    </div>
+                    <span class="info-shard-badge">${sec.badge}</span>
+                </div>
+                <div class="info-chip-wrap">${chips}</div>
+            </div>
+        `;
+    }).join('');
+
+    return `<div class="info-shard-list">${cardsHtml}</div>`;
+}
+
+const INFO_TITLE_MEMORIES = [
+    { name: '거북이 등딱지', where: '제일 처음 마을에서 무천도사의 돌멩이를 무천도사에게 전달' },
+    { name: '손오공의 추억', where: '리젠룸 1 ~ 8 보스' },
+    { name: '나메크행성의 추억', where: '리젠룸 9 ~ 11 보스' },
+    { name: '인조인간들의 추억', where: '리젠룸 12 ~ 13 보스' },
+    { name: '마인의 추억', where: '리젠룸 14 보스' },
+    { name: '마인부우의 추억', where: '리젠룸 15 ~ 16 보스' },
+    { name: '평화로운 추억', where: '리젠룸 17 보스' }
+];
+
+const INFO_TITLE_RECIPES = [
+    {
+        stage: '1단계 · 지구의 강자 트리',
+        items: [
+            {
+                name: '바바의 인정',
+                ingredients: '거북이 등딱지 + 바바의 1관문 + 바바의 2관문 + 바바의 3관문 + 바바의 4관문 + 바바의 5관문',
+                where: '거북이 등딱지: 처음 마을 / 바바의 관문: 골목 길거리 바바 뒤 파란 포탈'
+            },
+            {
+                name: '약한자 괴롭히는',
+                ingredients: '건방진 복서[칭호] + 악랄한 수도승[칭호] + 레드 리본군 RR-1[칭호]',
+                where: '리젠룸 1, 2, 3 보스'
+            },
+            {
+                name: '레드 리본군 격퇴',
+                ingredients: '메탈릭 중사 퇴치[칭호] + 무라사키 상사 퇴치[칭호] + 블루 장군 퇴치[칭호]',
+                where: '리젠룸 4, 5, 6 보스'
+            },
+            {
+                name: '피콜로 군단 격퇴',
+                ingredients: '피아노 격퇴[칭호] + 심벌 격퇴[칭호] + 드럼 격퇴[칭호] + 탬버린 격퇴[칭호] + 늙은 킹피콜로 격퇴[칭호] + 젊은 킹피콜로 격퇴[칭호]',
+                where: '리젠룸 7'
+            },
+            {
+                name: '지구 지킴이 LV1',
+                ingredients: '조합서 + 라데츠의 원한 + 내퍼의 억울함 + 베지터의 분노 + 오자루 베지터 격퇴 + 손오공의 추억 × 30',
+                where: '리젠룸 8'
+            },
+            {
+                name: '지구의 강자',
+                milestone: true,
+                ingredients: '조합서 + 약한자 괴롭히는 + 레드 리본군 격퇴 + 피콜로 군단 격퇴 + 지구 지킴이 LV1 + 바바의 인정',
+                where: '1단계 통합 칭호 (조합서 상점)'
+            }
+        ]
+    },
+    {
+        stage: '2단계 · 나메크성 행성 파괴자 트리',
+        items: [
+            {
+                name: '지구 지킴이 LV2',
+                ingredients: '조합서 + 겁쟁이 아폴 + 도도리아 격퇴 + 자봉의 인내 + 자봉 격퇴 + 나메크행성의 추억 × 45',
+                where: '리젠룸 9'
+            },
+            {
+                name: '지구 지킴이 LV3',
+                ingredients: '조합서 + 굴드의 영혼 + 리쿰의 영혼 + 버터의 영혼 + 지스의 영혼 + 기뉴의 영혼',
+                where: '리젠룸 10'
+            },
+            {
+                name: '프리저의 분노',
+                ingredients: '조합서 + 프리저의 분노-1단계 + 프리저의 분노-2단계 + 프리저의 분노-3단계 + 프리저의 분노-4단계 + 프리저의 분노-완성체',
+                where: '리젠룸 11'
+            },
+            {
+                name: '나메크성 행성 파괴자',
+                milestone: true,
+                ingredients: '조합서 + 지구의 강자 + 지구 지킴이 LV2 + 지구 지킴이 LV3 + 프리저의 분노 + 나메크행성의 추억 × 50',
+                where: '2단계 통합 칭호 (조합서 상점)'
+            }
+        ]
+    },
+    {
+        stage: '3단계 · 마인부우 조우자 트리',
+        items: [
+            {
+                name: '인조인간 저지',
+                ingredients: '조합서 + 인조인간 16호의 슬픔 + 인조인간 17호의 분노 + 인조인간 18호의 공포 + 인조인간 19호의 나태 + 인조인간 20호의 분노',
+                where: '리젠룸 12'
+            },
+            {
+                name: '셀 완성체 압도',
+                ingredients: '조합서 + 셀의 오만-1단계 + 셀의 오만-2단계 + 셀주니어 격퇴 + 셀완성체의 오만 + 인조인간들의 추억 × 50',
+                where: '리젠룸 13'
+            },
+            {
+                name: '바비디 압도',
+                ingredients: '조합서 + 야콩 격퇴 + 마인 베지터의 희생 + 데브라 격퇴 + 바비디 격퇴 + 마인의 추억 × 65',
+                where: '리젠룸 14'
+            },
+            {
+                name: '마인부우 조우자',
+                milestone: true,
+                ingredients: '조합서 + 나메크성 행성 파괴자 + 인조인간 저지 + 셀 완성체 압도 + 바비디 압도 + 마인의 추억 × 75',
+                where: '3단계 통합 칭호 (조합서 상점)'
+            }
+        ]
+    },
+    {
+        stage: '4단계 · 새로운 시작 트리',
+        items: [
+            {
+                name: '마인부우 개과천선',
+                ingredients: '조합서 + 마인부우 격퇴 + 이블부우 격퇴 + 슈퍼부우 격퇴 + 슈퍼부우[피콜로]의 지식 + 마인부우의 추억 × 60',
+                where: '리젠룸 15'
+            },
+            {
+                name: '키드부우 환생',
+                ingredients: '조합서 + 미스터사탄 폭행 + 슈퍼부우[오반] 격퇴 + 슈퍼부우[오천크스] 격퇴 + 키드부우 격퇴 + 마인부우의 추억 × 75',
+                where: '리젠룸 16'
+            },
+            {
+                name: '학교 생활',
+                ingredients: '조합서 + 비델의 열정 + 초사이어인2 - 손오반의 분노 + 치치의 공포 + 그레이트 사이어맨의 정의 + 평화로운 추억 × 90',
+                where: '리젠룸 17'
+            },
+            {
+                name: '새로운 시작',
+                milestone: true,
+                ingredients: '조합서 + 마인부우 조우자 + 마인부우 개과천선 + 키드부우 환생 + 학교 생활 + 평화로운 추억 × 100',
+                where: '4단계 통합 칭호 (조합서 상점)'
+            }
+        ]
+    },
+    {
+        stage: '🏆 최종 단계 · 영웅의 신전',
+        items: [
+            {
+                name: '영웅의 신전',
+                milestone: true,
+                final: true,
+                ingredients: '새로운 시작[칭호] + 베지트의 만능장갑[영웅] + 베지트의 만능반지[영웅] + 베지트의 신발[영웅] + 베지트의 도복[영웅] + 영웅의 신전 조합서',
+                where: '영웅 베지트'
+            }
+        ]
+    }
+];
+
+function buildInfoTitlesHtml(query) {
+    const q = (query || '').trim().toLowerCase();
+
+    const memChips = INFO_TITLE_MEMORIES.map(m => {
+        const isMatch = q && (m.name.toLowerCase().includes(q) || m.where.toLowerCase().includes(q));
+        return `<div class="info-mem-item ${isMatch ? 'is-match' : ''}">
+            <span class="info-mem-name">${highlightInfoText(m.name, query)}</span>
+            <span class="info-mem-where">${highlightInfoText(m.where, query)}</span>
+        </div>`;
+    }).join('');
+
+    const memBanner = `
+        <div class="info-mem-banner">
+            <div class="info-mem-title">✨ 칭호 핵심 재료 (추억 · 거북이 등딱지) 획득처</div>
+            <div class="info-mem-grid">${memChips}</div>
+        </div>
+    `;
+
+    let html = '';
+    let matchTotal = 0;
+
+    INFO_TITLE_RECIPES.forEach(sec => {
+        const filtered = sec.items.filter(it => {
+            if (!q) return true;
+            return (
+                sec.stage.toLowerCase().includes(q) ||
+                it.name.toLowerCase().includes(q) ||
+                it.ingredients.toLowerCase().includes(q) ||
+                it.where.toLowerCase().includes(q)
+            );
+        });
+        if (filtered.length === 0) return;
+        matchTotal += filtered.length;
+
+        const cardsHtml = filtered.map(it => {
+            const cls = it.final ? 'grade-mythic is-title-final' : (it.milestone ? 'grade-unique is-title-milestone' : '');
+            const tag = it.final ? '최종 칭호' : (it.milestone ? '단계 통합' : '하위 칭호');
+            return `
+                <div class="info-recipe-card ${cls}">
+                    <div class="info-recipe-head">
+                        <span class="info-recipe-name">${highlightInfoText(it.name, query)}</span>
+                        <span class="info-recipe-tag">${tag}</span>
+                    </div>
+                    <div class="info-recipe-row">
+                        <span class="info-lbl lbl-mat">📦 조합법</span>
+                        <span class="info-val">${highlightInfoText(it.ingredients, query)}</span>
+                    </div>
+                    <div class="info-recipe-row">
+                        <span class="info-lbl lbl-where">📍 장소</span>
+                        <span class="info-val">${highlightInfoText(it.where, query)}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        html += `
+            <div class="info-section-block">
+                <div class="info-sec-title">${sec.stage} <span class="info-sec-cnt">${filtered.length}</span></div>
+                <div class="info-recipe-grid">${cardsHtml}</div>
+            </div>
+        `;
+    });
+
+    if (matchTotal === 0) {
+        return memBanner + `<div class="info-empty">「${query}」에 해당하는 칭호 조합법이 없습니다.</div>`;
+    }
+    return memBanner + html;
+}
+
+function renderInfoBodyOnly() {
+    const bodyEl = document.getElementById('info-tab-body');
+    if (!bodyEl) return;
+    if (currentInfoSubTab === 'recipes') {
+        bodyEl.innerHTML = buildInfoRecipesHtml(currentInfoSearch);
+    } else if (currentInfoSubTab === 'titles') {
+        bodyEl.innerHTML = buildInfoTitlesHtml(currentInfoSearch);
+    } else if (currentInfoSubTab === 'books') {
+        bodyEl.innerHTML = buildInfoBooksHtml(currentInfoSearch);
+    } else {
+        bodyEl.innerHTML = buildInfoShardsHtml(currentInfoSearch);
+    }
+}
+
+function switchInfoSubTab(subTab) {
+    currentInfoSubTab = subTab;
+    const container = document.getElementById('col-info');
+    if (!container) return;
+    container.querySelectorAll('.info-subtab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.subtab === subTab);
+    });
+    renderInfoBodyOnly();
+}
+
+function onInfoSearchInput(val) {
+    currentInfoSearch = val || '';
+    const clearBtn = document.getElementById('info-search-clear');
+    if (clearBtn) clearBtn.style.display = currentInfoSearch ? 'inline-flex' : 'none';
+    renderInfoBodyOnly();
+}
+
+function clearInfoSearch() {
+    const input = document.getElementById('info-search-input');
+    if (input) input.value = '';
+    onInfoSearchInput('');
+}
+
+function renderInfoTab() {
+    const container = document.getElementById('col-info');
+    if (!container) return;
+
+    const totalRecipes = INFO_RECIPES.reduce((acc, s) => acc + s.items.length, 0);
+    const totalTitles = INFO_TITLE_RECIPES.reduce((acc, s) => acc + s.items.length, 0);
+    const totalBookPlaces = INFO_AWAKENING_BOOKS.length;
+    const totalShards = INFO_CHAR_SHARDS.reduce((acc, s) => acc + s.shards.length, 0);
+
+    container.innerHTML = `
+        <div class="info-dashboard">
+            <div class="info-toolbar">
+                <div class="info-subtabs">
+                    <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'recipes' ? 'active' : ''}" data-subtab="recipes" onclick="switchInfoSubTab('recipes')">🛠️ 조합법 · 특수각성 <b>${totalRecipes}</b></button>
+                    <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'titles' ? 'active' : ''}" data-subtab="titles" onclick="switchInfoSubTab('titles')">🏅 칭호 조합법 <b>${totalTitles}</b></button>
+                    <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'books' ? 'active' : ''}" data-subtab="books" onclick="switchInfoSubTab('books')">📚 각성책 드랍처 <b>${totalBookPlaces}곳</b></button>
+                    <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'shards' ? 'active' : ''}" data-subtab="shards" onclick="switchInfoSubTab('shards')">💎 캐릭터 조각 <b>${totalShards}종</b></button>
+                </div>
+                <div class="info-search-box">
+                    <span class="info-search-icon">🔍</span>
+                    <input type="text" id="info-search-input" value="${currentInfoSearch}" placeholder="캐릭터명 · 아이템명 · 사냥터 검색..." oninput="onInfoSearchInput(this.value)" autocomplete="off">
+                    <button type="button" id="info-search-clear" class="info-search-clear" style="display:${currentInfoSearch ? 'inline-flex' : 'none'};" onclick="clearInfoSearch()" title="초기화">✕</button>
+                </div>
+            </div>
+            <div id="info-tab-body" class="info-tab-body"></div>
+        </div>
+    `;
+    renderInfoBodyOnly();
+}
+
+window.renderInfoTab = renderInfoTab;
+window.switchInfoSubTab = switchInfoSubTab;
+window.onInfoSearchInput = onInfoSearchInput;
+window.clearInfoSearch = clearInfoSearch;

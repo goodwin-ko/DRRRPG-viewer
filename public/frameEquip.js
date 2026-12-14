@@ -16,7 +16,8 @@
     46: '블루장군', 47: '브로리(전설)', 48: '버독', 49: '타레스', 50: '박테리안',
     51: '우마왕', 52: '팡', 53: '하야이드래곤', 54: '브로리(약해진)', 55: '아리',
     56: '파이크한', 57: '베이비', 58: '리루도', 59: '인조인간8호', 60: '심벌', 61: '유린',
-    62: '메탈 쿠우라', 63: '킹 베지터', 64: '로드 슬러그', 65: '블랙 오공', 66: '자마스'
+    62: '메탈 쿠우라', 63: '킹 베지터', 64: '로드 슬러그', 65: '블랙 오공', 66: '자마스',
+    67: '보자크', 68: '인조인간 21호', 69: '랭커 케일', 70: '케일'
   };
 
   // Preset Data Definitions (including Krillin and Gohan presets)
@@ -1203,7 +1204,8 @@
     "2": "고급",
     "3": "희귀",
     "4": "영웅",
-    "5": "전설"
+    "5": "전설",
+    "6": "신화"
   },
   "special": {
     "DBEqKriSet": 8,
@@ -1257,7 +1259,7 @@
   const FRAME_EQUIP_MAX_DB = {"62":{"mo":5,"m":{"8":1781318,"15":74,"6":1615973,"17":259,"7":1611926,"2":92,"18":250,"3":553}},"61":{"mo":3,"m":{"8":12921898,"9":125,"10":80,"6":12645924,"7":13323785}},"88":{"mo":4,"m":{"1":45,"9":166,"10":22,"2":21}},"89":{"mo":4,"m":{"3":177,"10":37,"9":178,"4":173}},"90":{"mo":3,"m":{"7":778903,"6":861221,"1":66,"9":110,"10":21}},"91":{"mo":3,"m":{"1":150,"2":55,"11":41}},"92":{"mo":4,"m":{"3":348,"9":222,"4":414,"1":135}},"95":{"mo":4,"m":{"11":34,"9":300,"1":148,"12":290}},"63":{"mo":5,"m":{"2":93,"6":1754411,"17":242,"8":1825306,"16":1126,"18":259,"7":1670058}},"64":{"mo":5,"m":{"4":605,"17":269,"1":183,"3":563,"18":241,"15":71}},"65":{"mo":5,"m":{"9":487,"17":211,"11":37,"7":1825450,"6":2013467,"18":243,"1":184}},"66":{"mo":5,"m":{"6":1700031,"3":557,"4":548,"15":73,"18":247,"17":236,"8":1818029,"7":1813820}},"67":{"mo":5,"m":{"7":1887036,"18":251,"12":320,"8":1621646,"9":469,"1":186,"17":245,"6":1809704}},"68":{"mo":5,"m":{"3":541,"17":231,"4":563,"18":245,"10":92,"15":74}},"80":{"mo":2,"m":{"15":60,"16":1000}},"81":{"mo":2,"m":{"15":60,"16":1000}},"96":{"mo":2,"m":{"15":60,"17":200}},"69":{"mo":5,"m":{"6":1740546,"16":1336,"18":244,"2":93,"8":1858054,"17":245,"10":93,"7":1673705}},"70":{"mo":5,"m":{"1":195,"11":40,"5":322,"17":252,"18":256,"8":1846615,"12":364,"7":1851860,"6":1862710}},"97":{"mo":2,"m":{"5":500,"2":100}},"71":{"mo":5,"m":{"1":184,"8":1825011,"7":1798784,"5":331,"9":450,"6":1845608,"16":1297,"18":244,"17":250}},"72":{"mo":5,"m":{"10":93,"4":555,"17":222,"18":210,"9":424,"15":68}},"126":{"mo":0,"m":{}},"128":{"mo":0,"m":{}},"130":{"mo":0,"m":{}},"132":{"mo":0,"m":{}},"133":{"mo":0,"m":{}},"186":{"mo":0,"m":{}},"187":{"mo":0,"m":{}},"188":{"mo":0,"m":{}},"190":{"mo":0,"m":{}},"191":{"mo":0,"m":{}},"248":{"mo":0,"m":{}},"250":{"mo":0,"m":{}},"252":{"mo":0,"m":{}},"254":{"mo":0,"m":{}},"255":{"mo":0,"m":{}},"257":{"mo":0,"m":{}},"310":{"mo":0,"m":{}},"313":{"mo":0,"m":{}},"315":{"mo":0,"m":{}},"374":{"mo":0,"m":{}},"375":{"mo":0,"m":{}},"377":{"mo":0,"m":{}},"497":{"mo":0,"m":{}},"501":{"mo":0,"m":{}},"560":{"mo":0,"m":{}},"564":{"mo":0,"m":{}},"6":{"mo":5,"m":{"6":305,"16":107,"7":336,"17":41,"8":129,"15":5,"18":39,"3":61,"2":11}},"7":{"mo":5,"m":{"2":12,"16":94,"17":39,"6":322,"18":26,"7":302,"15":5,"8":201}},"8":{"mo":5,"m":{"4":65,"3":58,"1":21,"16":98,"15":5,"17":42}},"9":{"mo":5,"m":{"9":64,"15":5,"16":103,"6":239,"17":42,"7":293,"18":38,"8":305,"1":20}},"10":{"mo":4,"m":{"6":119,"18":41,"8":308,"16":113,"3":61,"7":309,"15":3,"4":54,"17":34}},"11":{"mo":5,"m":{"8":282,"16":106,"17":36,"18":29,"7":312,"6":310,"9":60,"1":20,"15":3}},"12":{"mo":5,"m":{"4":63,"3":60,"10":15,"15":4,"16":95,"17":31,"18":20}},"13":{"mo":5,"m":{"8":272,"2":11,"16":100,"10":16,"15":5,"6":302,"18":43,"7":273,"17":42}},"14":{"mo":5,"m":{"1":21,"6":289,"8":278,"7":351,"17":37,"5":30,"18":21,"16":67,"15":4}},"15":{"mo":5,"m":{"1":21,"15":1,"5":21,"9":59,"7":301,"6":293,"8":258,"17":43,"16":96}},"16":{"mo":3,"m":{"10":16,"4":56,"16":69,"18":35,"15":5}},"17":{"mo":5,"m":{"6":3372,"16":159,"3":120,"18":65,"7":3237,"17":67,"15":12,"8":3133,"2":16}},"18":{"mo":5,"m":{"2":18,"7":3636,"17":63,"18":60,"15":11,"16":161,"6":3289,"8":3207}},"19":{"mo":5,"m":{"4":108,"18":65,"17":67,"3":122,"1":36,"15":12,"16":181}},"20":{"mo":5,"m":{"9":116,"16":161,"1":32,"17":65,"18":73,"8":3532,"15":11,"6":3645,"7":3296}},"21":{"mo":5,"m":{"7":3028,"15":12,"18":73,"6":3523,"8":3671,"4":130,"3":133,"16":158,"17":66}},"22":{"mo":5,"m":{"7":3057,"1":32,"17":73,"6":3280,"18":65,"9":120,"8":2951,"16":179,"15":12}},"23":{"mo":5,"m":{"3":122,"10":29,"17":72,"4":121,"18":66,"16":187,"15":11}},"24":{"mo":5,"m":{"8":3978,"15":11,"2":16,"17":62,"6":3542,"7":3227,"16":184,"10":27,"18":65}},"25":{"mo":5,"m":{"5":62,"17":71,"18":65,"16":155,"7":3098,"8":3389,"6":3203,"15":11,"1":40}},"26":{"mo":5,"m":{"1":41,"8":3590,"16":150,"6":3449,"9":120,"17":62,"5":54,"7":3124,"15":13}},"27":{"mo":5,"m":{"10":33,"16":180,"4":107,"9":105,"18":64,"15":12,"17":64}},"28":{"mo":5,"m":{"7":32309,"15":21,"16":319,"18":89,"17":86,"8":32461,"2":28,"3":157,"6":30562}},"29":{"mo":5,"m":{"2":33,"6":30864,"16":328,"7":33885,"17":82,"8":32258,"18":93,"15":21}},"30":{"mo":5,"m":{"4":183,"18":91,"3":165,"17":84,"1":59,"16":311,"15":21}},"31":{"mo":5,"m":{"9":174,"18":80,"6":33820,"1":52,"8":36978,"16":357,"15":17,"7":35744,"17":88}},"32":{"mo":5,"m":{"7":30917,"4":159,"15":21,"3":172,"8":31290,"6":33354,"18":86,"16":313,"17":82}},"33":{"mo":5,"m":{"8":32378,"17":83,"18":95,"16":301,"9":182,"6":31507,"1":59,"15":21,"7":38598}},"34":{"mo":5,"m":{"3":179,"10":44,"16":321,"17":93,"4":188,"18":98,"15":25}},"35":{"mo":5,"m":{"8":33817,"15":22,"16":343,"10":42,"2":30,"6":32811,"17":88,"7":35197,"18":88}},"36":{"mo":5,"m":{"5":95,"1":62,"16":303,"18":78,"15":21,"17":82,"6":29532,"7":34993,"8":31525}},"37":{"mo":5,"m":{"1":62,"16":347,"9":173,"8":33381,"5":81,"6":34560,"7":32353,"17":87,"15":24}},"38":{"mo":5,"m":{"10":42,"4":179,"18":90,"16":311,"9":155,"17":88,"15":20}},"39":{"mo":3,"m":{"7":178617,"3":179,"2":22}},"40":{"mo":2,"m":{"2":29,"8":147668}},"41":{"mo":3,"m":{"4":155,"3":214,"1":58}},"42":{"mo":4,"m":{"9":167,"8":96727,"6":70167,"1":50}},"44":{"mo":2,"m":{"7":102896,"1":32}},"45":{"mo":3,"m":{"3":126,"10":21,"4":155}},"46":{"mo":3,"m":{"8":129194,"2":27,"10":36,"6":65203,"7":85494}},"47":{"mo":4,"m":{"1":40,"7":176155,"6":108299,"8":168373,"5":78}},"48":{"mo":2,"m":{"1":66,"6":72834}},"49":{"mo":3,"m":{"10":40,"4":210,"9":159}},"50":{"mo":2,"m":{"8":698085,"2":45,"7":338838}},"51":{"mo":3,"m":{"2":34,"6":707766,"8":355314}},"52":{"mo":2,"m":{"4":262,"1":59}},"53":{"mo":1,"m":{"9":226}},"54":{"mo":2,"m":{"7":978449,"3":291}},"55":{"mo":3,"m":{"8":487227,"1":85,"9":171}},"56":{"mo":3,"m":{"4":298,"3":293,"10":47}},"57":{"mo":2,"m":{"7":639593,"10":38,"8":815759,"2":23}},"58":{"mo":1,"m":{"5":135}},"59":{"mo":3,"m":{"1":61,"7":838412,"6":823572,"5":125}},"60":{"mo":2,"m":{"10":48,"4":286,"9":131}},"73":{"mo":4,"m":{"7":1743344,"2":92,"11":38,"5":354,"8":1754951,"6":1790571}},"74":{"mo":5,"m":{"2":93,"7":2009081,"5":336,"8":1697128,"6":1827983}},"75":{"mo":4,"m":{"5":315,"9":460,"1":184,"12":357}},"76":{"mo":4,"m":{"6":1922594,"2":94,"3":588,"4":535,"8":1848229,"7":1648731}},"77":{"mo":4,"m":{"9":509,"5":336,"1":177,"11":38}},"78":{"mo":4,"m":{"8":1629176,"2":92,"10":97,"5":329,"7":1702435,"6":1531355}},"79":{"mo":4,"m":{"10":94,"9":486,"4":556,"5":327}},"82":{"mo":5,"m":{"8":1846301,"6":1841001,"18":225,"15":74,"2":91,"16":1230,"7":1902443,"17":244}},"83":{"mo":5,"m":{"2":93,"7":1754451,"18":242,"6":2015188,"15":71,"17":242,"8":1545502}},"84":{"mo":5,"m":{"9":463,"1":182,"12":376,"16":1219,"11":37}},"85":{"mo":5,"m":{"7":1644831,"4":558,"16":1232,"3":555,"6":1576352,"15":70,"8":1595108}},"86":{"mo":5,"m":{"7":1856528,"1":192,"9":494,"18":238,"17":247,"8":1836715,"6":2023278}},"87":{"mo":5,"m":{"10":91,"4":598,"9":483,"15":80,"16":1228}}};
   const GLOBAL_MAX_BY_KIND = {"8":1858054,"15":80,"6":2023278,"17":269,"7":2009081,"2":100,"18":259,"3":588,"9":509,"10":97,"1":195,"4":605,"11":41,"12":376,"16":1336,"5":500};
 
-  const GC = { 1: '#bebebe', 2: '#50dc5a', 3: '#50a0ff', 4: '#be5fff', 5: '#ff9b2d' };
+  const GC = { 1: '#bebebe', 2: '#50dc5a', 3: '#50a0ff', 4: '#be5fff', 5: '#ff9b2d', 6: '#ff6ec7' };
 
   function getStarInfo(pct) {
     if (pct >= 100) {
@@ -1388,7 +1390,7 @@
     if (n < 3) return null;
     const it = { t: d62(e.slice(0, 2)), lv: Math.min(Math.max(lv, 0), 10), o: [], raw: e };
     let g = d62(e[2]) - 35, w = 4;
-    if (g < 1 || g > 5) {
+    if (g < 1 || g > 6) {
       g = /\d/.test(e[2]) ? +e[2] : 0;
       w = 3;
     }
@@ -1618,7 +1620,7 @@
     if (!container) return;
     container.innerHTML = '';
 
-    for (let sid = 1; sid <= 66; sid++) {
+    for (let sid = 1; sid <= 70; sid++) {
       const charName = LINK_NAME_MAPPING[sid] || `LINK_${sid}`;
       const eqStr = currentData[`DBEQ_E_${sid}`];
       let eqCount = 0;
@@ -1754,10 +1756,95 @@
     if (statSummaryEl) statSummaryEl.innerText = `장착 ${equippedCount}/16`;
   }
 
+  function parseSharedStorageData(rawStr) {
+    if (!rawStr || typeof rawStr !== 'string') {
+      return { unlocked: 24, slots: new Array(48).fill(null) };
+    }
+    const parts = rawStr.split(';');
+    const unlocked = parts.length >= 2 ? (parseInt(parts[1]) || 24) : 24;
+    const itemsStr = parts.length >= 3 ? parts.slice(2).join(';') : '';
+    const rawSlots = itemsStr ? itemsStr.split(',') : [];
+    const slots = [];
+    for (let i = 0; i < 48; i++) {
+      const entry = (rawSlots[i] || '').trim();
+      if (!entry || entry === '0') {
+        slots.push(null);
+      } else {
+        const [code, cntStr] = entry.split(':');
+        slots.push({
+          code: (code || '').trim(),
+          count: parseInt(cntStr) || 1
+        });
+      }
+    }
+    return { unlocked, slots };
+  }
+
+  function formatSharedItemName(code) {
+    if (!code) return '-';
+    // 공용창고 전용 아이템 코드 매핑 (캐릭터 조각 / 신룡의 비전서 / 스킬북 / 이벤트 재화 / 21호의 캔디)
+    const SHARED_CODE_NAMES = {
+      'I176': '신룡의 비전서',
+      'I1A8': '21호의 캔디',
+      'I1AX': '명예의 주화',
+      'I1AR': '단풍잎',
+      'I1G5': '신화 조각',
+      'I1HI': '진화의 돌 / 각성 재료'
+    };
+    return SHARED_CODE_NAMES[code] || `공용 아이템 (${code})`;
+  }
+
   function renderInventoryGrid() {
     const grid = document.getElementById('invGrid');
     if (!grid) return;
     grid.innerHTML = '';
+
+    // ─── v22 공용창고 탭 렌더링 ───
+    if (currentTab === 'shared') {
+      grid.classList.add('shared-grid');
+      const { unlocked, slots } = parseSharedStorageData(currentData['DBST_C'] || '');
+      const lastWho = currentData['DBST_C_W'] || '';
+      let usedCount = 0;
+
+      slots.forEach((item, idx) => {
+        const isUnlocked = idx < unlocked;
+        const slotEl = document.createElement('div');
+        slotEl.className = 'inv-slot shared-slot';
+
+        if (!isUnlocked) {
+          slotEl.classList.add('locked');
+          slotEl.title = `잠긴 공용창고 슬롯 (#${idx + 1})`;
+          slotEl.innerHTML = `<span class="slot-num">${idx + 1}</span>`;
+        } else if (item) {
+          usedCount++;
+          const displayName = formatSharedItemName(item.code);
+          const shortLbl = displayName.length > 7 ? displayName.slice(0, 7) + '…' : displayName;
+          const cntText = item.count >= 10000 ? (item.count / 1000).toFixed(1) + 'k' : fmt(item.count);
+          slotEl.classList.add('has-item', 'shared-has-item');
+          slotEl.title = `[공용창고 #${idx + 1}]\n${displayName}\n코드: ${item.code}\n수량: ${fmt(item.count)}개${lastWho ? `\n최근 저장: ${lastWho}` : ''}`;
+          slotEl.innerHTML = `
+            <div class="shared-item-box">
+              <span class="shared-item-code">${esc(item.code)}</span>
+              <span class="shared-item-name">${esc(shortLbl)}</span>
+              <span class="shared-item-cnt">×${cntText}</span>
+            </div>
+          `;
+        } else {
+          slotEl.innerHTML = `<span class="slot-num">${idx + 1}</span>`;
+        }
+        grid.appendChild(slotEl);
+      });
+
+      const pageLabel = document.getElementById('pageLabel');
+      if (pageLabel) pageLabel.innerText = lastWho ? `공용창고 (${lastWho})` : '공용창고 (계정 공용)';
+      const pageSlotCount = document.getElementById('pageSlotCount');
+      if (pageSlotCount) pageSlotCount.innerText = `${usedCount} / ${unlocked}칸`;
+      const invCapacityCount = document.getElementById('invCapacityCount');
+      if (invCapacityCount) invCapacityCount.innerText = `${unlocked}/48`;
+      return;
+    }
+
+    grid.classList.remove('shared-grid');
 
     const openParts = (currentData['DBEQ_OPEN'] || '36,36').split(',');
     const unlockedCount = parseInt(openParts[currentTab === 'inventory' ? 0 : 1]) || 36;
@@ -2058,14 +2145,14 @@
 
     const tInv = document.getElementById('tabInventory');
     const tVault = document.getElementById('tabVault');
-    if (tInv && tVault) {
-      if (tab === 'inventory') {
-        tInv.classList.add('active');
-        tVault.classList.remove('active');
-      } else {
-        tVault.classList.add('active');
-        tInv.classList.remove('active');
-      }
+    const tShared = document.getElementById('tabShared');
+    if (tInv) tInv.classList.toggle('active', tab === 'inventory');
+    if (tVault) tVault.classList.toggle('active', tab === 'vault');
+    if (tShared) tShared.classList.toggle('active', tab === 'shared');
+
+    const pagesBar = document.querySelector('.inv-pages-bar');
+    if (pagesBar) {
+      pagesBar.style.display = (tab === 'shared') ? 'none' : '';
     }
 
     renderInventoryGrid();
@@ -2371,6 +2458,7 @@
                   <div class="inv-tabs-group">
                     <div class="inv-tab active" id="tabInventory" onclick="switchStorageTab('inventory')">인벤토리</div>
                     <div class="inv-tab" id="tabVault" onclick="switchStorageTab('vault')">보관함</div>
+                    <div class="inv-tab" id="tabShared" onclick="switchStorageTab('shared')">📦 공용창고</div>
                   </div>
                   <div class="inv-page-info">
                     <span id="pageLabel">1 페이지</span> &nbsp;
@@ -2795,7 +2883,7 @@
     currentData = {};
     let hasDbeq = false;
     for (const key in data) {
-      if (key.startsWith('DBEQ_')) {
+      if (key.startsWith('DBEQ_') || key.startsWith('DBST_C')) {
         hasDbeq = true;
         currentData[key] = data[key];
       }
@@ -2804,7 +2892,7 @@
     // Auto select character with most items among this searched user's characters
     let bestSlot = 1;
     let maxEquipped = -1;
-    for (let sid = 1; sid <= 66; sid++) {
+    for (let sid = 1; sid <= 70; sid++) {
       const eqStr = currentData[`DBEQ_E_${sid}`];
       if (eqStr) {
         const count = eqStr.split(',').filter(c => c && c !== '0').length;
@@ -2819,7 +2907,7 @@
       currentSlotId = bestSlot;
       currentChar = LINK_NAME_MAPPING[bestSlot] || `LINK_${bestSlot}`;
     } else {
-      if (!currentSlotId || currentSlotId < 1 || currentSlotId > 66) {
+      if (!currentSlotId || currentSlotId < 1 || currentSlotId > 70) {
         currentSlotId = 1;
       }
       currentChar = LINK_NAME_MAPPING[currentSlotId] || `LINK_${currentSlotId}`;
