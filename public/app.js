@@ -982,7 +982,12 @@ const ADVENTURE_STAGES = [
     { maxVal: 24700, name: "지스" },
     { maxVal: 24800, name: "캡틴 기뉴" },
     { maxVal: 24900, name: "프리저-3단계" },
-    { maxVal: 25000, name: "프리저-완성체 풀파워" }
+    { maxVal: 25000, name: "프리저-완성체 풀파워" },
+    { maxVal: 26000, name: "폐허의 잔당 소탕" },
+    { maxVal: 27000, name: "폐허의 물약" },
+    { maxVal: 28000, name: "차원 균열 봉쇄" },
+    { maxVal: 29000, name: "심판자" },
+    { maxVal: 30000, name: "Stage 9 셀 게임 경기장" }
 ];
 
 // Utility: Get Adventure Stage name from progress value
@@ -996,7 +1001,7 @@ function getAdventureStage(val) {
 
 // 버전별 마지막 모험진행도 동적 인식 (단계 테이블 최종값 + 서버/실데이터 최고치 자동 감지)
 function getMaxAdventureCap(targetChar) {
-    let cap = ADVENTURE_STAGES.length > 0 ? ADVENTURE_STAGES[ADVENTURE_STAGES.length - 1].maxVal : 25000;
+    let cap = ADVENTURE_STAGES.length > 0 ? ADVENTURE_STAGES[ADVENTURE_STAGES.length - 1].maxVal : 30000;
     if (window.serverMaxAdventure && window.serverMaxAdventure > cap) {
         cap = window.serverMaxAdventure;
     }
@@ -1773,22 +1778,47 @@ function createLinkPointsCard(data) {
     const linkGrid = document.createElement('div');
     linkGrid.className = 'link-points-grid';
 
+    const newLinkTotal = parseInt(data.NEW_LINK_TOTAL) || 0;
     let totalLinkPoints = 0;
+    let newHeroLinkCount = 0;
     for (let i = 1; i <= 70; i++) {
         const charName = LINK_NAME_MAPPING[i] || `캐릭터 ${i}`;
-        const val = parseInt(data[`LINK_${i}`]) || 0;
-        totalLinkPoints += val;
+        const legacyVal = parseInt(data[`LINK_${i}`]) || 0;
+        const hasNewVal = data[`NEW_LINK_${i}`] !== undefined && data[`NEW_LINK_${i}`] !== null;
+        const newVal = hasNewVal ? (parseInt(data[`NEW_LINK_${i}`]) || 0) : null;
+        totalLinkPoints += legacyVal;
+        if (hasNewVal) newHeroLinkCount++;
 
         const linkItem = document.createElement('div');
         linkItem.className = 'link-item';
         const heroIcon = (typeof getHeroIconHtml === 'function') ? getHeroIconHtml(charName, i, 26) : '';
-        linkItem.innerHTML = `<span class="link-item-label">${heroIcon}${charName}</span><span class="link-item-val ${val > 0 ? 'active' : ''}">${formatNumber(val)}</span>`;
+        if (hasNewVal) {
+            linkItem.title = `v22 새 영웅 링크: ${formatNumber(newVal)}\n구(v21) 영웅 링크: ${formatNumber(legacyVal)}`;
+            linkItem.innerHTML = `<span class="link-item-label">${heroIcon}${charName}</span><span class="link-item-val ${newVal > 0 ? 'active' : ''}">${formatNumber(newVal)}</span>`;
+        } else {
+            linkItem.title = newLinkTotal > 0
+                ? `구(v21) 영웅 링크: ${formatNumber(legacyVal)}\n(v22에서 해당 캐릭터로 저장 시 새 영웅 링크로 갱신됩니다)`
+                : `구(v21) 영웅 링크: ${formatNumber(legacyVal)}`;
+            const legacyTag = (newLinkTotal > 0 && legacyVal > 0)
+                ? `<small style="font-size:0.7rem;color:var(--text-muted);margin-right:3px;">(구)</small>`
+                : '';
+            linkItem.innerHTML = `<span class="link-item-label">${heroIcon}${charName}</span><span class="link-item-val ${legacyVal > 0 ? 'active' : ''}">${legacyTag}${formatNumber(legacyVal)}</span>`;
+        }
         linkGrid.appendChild(linkItem);
     }
 
     const totalDiv = document.createElement('div');
     totalDiv.className = 'link-total';
-    totalDiv.innerHTML = `총 링크 포인트: <span>${formatNumber(totalLinkPoints)}</span>`;
+    if (newLinkTotal > 0) {
+        totalDiv.innerHTML = `
+            <div>총 링크 포인트 (v22): <span>${formatNumber(newLinkTotal)}</span></div>
+            <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px; font-weight:400;">
+                구(v21) 링크 합계: ${formatNumber(totalLinkPoints)} · 새 영웅 링크 확인됨 ${newHeroLinkCount}명 (최근 저장 로그 기준)
+            </div>
+        `;
+    } else {
+        totalDiv.innerHTML = `총 링크 포인트: <span>${formatNumber(totalLinkPoints)}</span>`;
+    }
 
     statsBlock.appendChild(linkGrid);
     statsBlock.appendChild(totalDiv);
@@ -2210,14 +2240,29 @@ async function fetchAndRenderLogs(nicName) {
         applyPointHistoryTooltips(result.point_history || {}, data, result.user_map_version || result.latest_map_version || 'V21');
         // 블루다이아는 아래 캐릭터 데이터 복원 후 합산하여 대입함
 
-        // Calculate Link Points
+        // Calculate Link Points (v22 새 총 링크 우선 표시, 구 링크는 툴팁 및 5억 자동출석 기준 유지)
         let linkPointSum = 0;
         for (let key in data) {
             if (key.startsWith('LINK_')) {
                 linkPointSum += parseInt(data[key]) || 0;
             }
         }
-        document.getElementById('stat-link-point').textContent = formatNumber(linkPointSum);
+        const newLinkTotal = parseInt(data.NEW_LINK_TOTAL) || 0;
+        const statLinkEl = document.getElementById('stat-link-point');
+        const linkWrapperEl = statLinkEl ? statLinkEl.closest('.link-point-wrapper') : null;
+        if (statLinkEl) {
+            if (newLinkTotal > 0) {
+                statLinkEl.textContent = formatNumber(newLinkTotal);
+                const tip = `v22 새 총 링크: ${formatNumber(newLinkTotal)}\n구(v21) 총 링크 합: ${formatNumber(linkPointSum)}`;
+                statLinkEl.title = tip;
+                if (linkWrapperEl) linkWrapperEl.title = tip;
+            } else {
+                statLinkEl.textContent = formatNumber(linkPointSum);
+                const tip = `구(v21) 총 링크 합: ${formatNumber(linkPointSum)}\n(v22 저장 로그가 감지되면 새 총 링크로 자동 표시됩니다)`;
+                statLinkEl.title = tip;
+                if (linkWrapperEl) linkWrapperEl.title = tip;
+            }
+        }
 
         // Format Save Date
         document.getElementById('save-date').textContent = formatKoreanDate(result.latest_date);
@@ -4878,6 +4923,201 @@ function buildInfoTitlesHtml(query) {
     return memBanner + html;
 }
 
+const INFO_COMMANDS = [
+    {
+        category: '💾 저장 · 종료 · 기본 확인',
+        items: [
+            { cmd: '-저장', desc: '현재 캐릭터 데이터 저장 (v22부터 초4 등 변신 상태에서도 정상 저장)' },
+            { cmd: '-나가기', desc: '자동 저장 후 3초 뒤 게임 종료 (저장 불가 상태면 나가지 않고 안내 · "-종료" 동일)' },
+            { cmd: '-모진', desc: '현재 모험 진행도 확인 ("-모험진행도" 단축 명령어)' },
+            { cmd: '-랭킹', desc: '랭킹 창 열기 (유저 · 기여 · 열정 · 무한탑 랭킹 50위까지 확인)' }
+        ]
+    },
+    {
+        category: '🗼 무한탑 · 이동 · 전투',
+        items: [
+            { cmd: '-무한탑', desc: '무한탑 입장 (전용 방 · 일반층 40초 / 10층마다 보스 90초)' },
+            { cmd: '-탑나가기', desc: '무한탑에서 마을로 퇴장' },
+            { cmd: '-h2', desc: '영웅의 신전 앞 안전 지대로 이동 (모험 진행도 16,001 이상 사용 가능)' },
+            { cmd: '-퓨전', desc: '퓨전 변신 실행 (사망 상태에서는 부활 후 처리)' }
+        ]
+    },
+    {
+        category: '💪 극한 수련 포인트 (마지막 입력 3초 뒤 1회 자동 저장)',
+        items: [
+            { cmd: '-근력 / -올근력', desc: '극한 근력 투자 (1만=트뎀 ×1.5, 2만=×2 / 1만 초과 시 더블크리 데미지 +10%p/1만, 최대 +50%p)' },
+            { cmd: '-근성 / -올근성', desc: '극한 근성 투자 (평타·트리거 피해 감소: 5천 -33%, 1만 -50%, 3만 -75%, 9만 -90%)' },
+            { cmd: '-탐구 / -올탐구', desc: '극한 탐구 투자 (추가 경험치 / 3만 초과 시 무한탑 방치 보상 +5%/1만, 최대 +30%)' },
+            { cmd: '-행운 / -올행운', desc: '극한 행운 투자 (1만 초과 시 더블크리 확률 +0.2%p/1만, 최대 +2%p)' }
+        ]
+    },
+    {
+        category: '🎒 개인 드랍 설정 · 아이템 · 교환',
+        items: [
+            { cmd: '-개인', desc: '개인 드랍 설정 창 (각성책 다 올린 책 빼기 · 인던/이벤트/우주/레이드/도감 드랍 ON/OFF)' },
+            { cmd: '-개인책', desc: '보스별로 드랍할 각성책 1종만 골라 지정 (계정 저장 · 다시 누르면 해제)' },
+            { cmd: '-아이템드랍', desc: '일반 아이템 드랍 ON/OFF (꺼도 조합 재료 프리저의 구슬조각은 드랍)' },
+            { cmd: '-신화조각', desc: '보유 중인 신화 조각 개수 확인 (잔상 영웅↑ 분해 10% · 시간의 균열 첫 클리어 50개)' },
+            { cmd: '-신화교환', desc: '신화 조각 200개로 신화 세트 「로제」 장비 1개 교환' },
+            { cmd: '-선물선두', desc: '명절 선물세트를 자동 선두콩으로 1:1 전환 (입력 후 30초 안에 "-선물선두 확인", 되돌리기 불가)' }
+        ]
+    },
+    {
+        category: '👼 엔젤 포인트 · 이벤트 · 퀘스트 · 꾸미기',
+        items: [
+            { cmd: '-엔젤', desc: '엔젤 포인트 창 열기 (천사 계급 · 경험치 · 주고받기 · 축복 · 오라 관리)' },
+            { cmd: '-축복', desc: '엔젤 포인트 1 소모 → 방 전체 30분간 경험치 +20% · 드랍 +10% · 인연 +20% (최대 2시간 연장)' },
+            { cmd: '-천사오라', desc: '천사 계급 날개 오라 보이기 / 숨기기 전환' },
+            { cmd: '-시즌', desc: 'v22 시즌 이벤트 3단계 진행 상황 확인 및 보상 수령 (회색콩 · 신화 조각)' },
+            { cmd: '-추석', desc: '단풍잎 이벤트 교환 창 열기' },
+            { cmd: '-츠플', desc: '슈퍼 베이비 특수 각성 퀘스트 「츠플 왕의 부활」 진행 상황 확인' },
+            { cmd: '-창고4', desc: '신규 창고 스킨 선택 (은하계 요정 Lv2 · 은하계 여신 등)' },
+            { cmd: '-날개4', desc: '신규 날개 스킨 선택 (창세 날개 · 태초의 날개 등)' }
+        ]
+    }
+];
+
+function copyInfoCommand(cmdText, el) {
+    const primary = String(cmdText || '').split('/')[0].trim();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(primary).catch(() => {});
+    }
+    if (el) {
+        el.classList.add('copied');
+        const old = el.getAttribute('data-orig') || el.textContent;
+        el.setAttribute('data-orig', old);
+        el.textContent = '✔ 복사됨';
+        setTimeout(() => {
+            el.classList.remove('copied');
+            el.textContent = old;
+        }, 1100);
+    }
+}
+window.copyInfoCommand = copyInfoCommand;
+
+function buildInfoCommandsHtml(query) {
+    const q = (query || '').trim().toLowerCase();
+    const noteBanner = `
+        <div class="info-tip-banner">
+            <div>⌨️ <b>명령어 클릭 시 바로 복사</b>됩니다. 게임 채팅창에 <code>Ctrl+V</code>로 붙여넣어 사용하세요.</div>
+            <div class="info-tip-sub">※ v22 변경사항: <code>-출첵</code> 명령어는 삭제되었습니다. (화면 아래 출석 버튼 사용 / 총 링크 5억 이상 자동 출석 유지)</div>
+        </div>
+    `;
+
+    let html = '';
+    let matchTotal = 0;
+
+    INFO_COMMANDS.forEach(sec => {
+        const filtered = sec.items.filter(it => {
+            if (!q) return true;
+            return (
+                sec.category.toLowerCase().includes(q) ||
+                it.cmd.toLowerCase().includes(q) ||
+                it.desc.toLowerCase().includes(q)
+            );
+        });
+        if (filtered.length === 0) return;
+        matchTotal += filtered.length;
+
+        const rowsHtml = filtered.map(it => `
+            <div class="info-cmd-card">
+                <button type="button" class="info-cmd-pill" onclick="copyInfoCommand('${it.cmd.replace(/'/g, "\\'")}', this)" title="클릭하여 명령어 복사">${highlightInfoText(it.cmd, query)}</button>
+                <div class="info-cmd-desc">${highlightInfoText(it.desc, query)}</div>
+            </div>
+        `).join('');
+
+        html += `
+            <div class="info-section-block">
+                <div class="info-sec-title">${sec.category} <span class="info-sec-cnt">${filtered.length}</span></div>
+                <div class="info-cmd-grid">${rowsHtml}</div>
+            </div>
+        `;
+    });
+
+    if (matchTotal === 0) {
+        return noteBanner + `<div class="info-empty">「${query}」에 해당하는 명령어가 없습니다.</div>`;
+    }
+    return noteBanner + html;
+}
+
+const INFO_ADV_NOTES = {
+    17000: '-h2 순간이동 해금 (16,001 이상)',
+    24100: 'Stage 8 (1단계)',
+    24200: 'Stage 8 (2단계)',
+    24300: 'Stage 8 (3단계)',
+    24400: 'Stage 8 (4단계)',
+    24500: 'Stage 8 (5단계)',
+    24600: 'Stage 8 (6단계)',
+    24700: 'Stage 8 (7단계)',
+    24800: 'Stage 8 (8단계)',
+    24900: 'Stage 8 (9단계)',
+    25000: 'Stage 8 (10단계)',
+    26000: 'v22 신규 · 필드 15 몬스터 처치 (약탈자·로봇 25% / 그림자 전사 100%)',
+    27000: 'v22 신규 · 필드 15 몬스터 드랍 (약탈자·로봇 1% / 그림자 전사 3%)',
+    28000: 'v22 신규 · 필드 15 차원 균열 잔재 3웨이브 → 균열 수호자 3분 내 처치 (+25)',
+    29000: 'v22 신규 · 필드 15 북쪽 심판의 광장 모험 보스 (10초마다 재등장)',
+    30000: 'v22 신규 · 마을 지구 지키미 오른쪽 관문 → 3초 대기, 5분 내 보스 처치 (+100 × 10단계)'
+};
+
+function buildInfoAdventureHtml(query) {
+    const q = (query || '').trim().toLowerCase();
+    const banner = `
+        <div class="info-tip-banner">
+            <div>🗺️ <b>v22 최대 모험진행도: 30,000</b> (Stage 9 셀 게임 경기장까지 총 ${ADVENTURE_STAGES.length}구간)</div>
+            <div class="info-tip-sub">※ 채팅 <code>-모진</code>으로 현재 모험 진행도 확인 · 25,001 ~ 30,000 구간은 v22 신규 필드 15 &amp; Stage 9 구간입니다.</div>
+        </div>
+    `;
+
+    let prev = -1;
+    const rows = ADVENTURE_STAGES.map((st, idx) => {
+        const start = prev + 1;
+        const end = st.maxVal;
+        prev = end;
+        const rangeText = start === end ? formatNumber(end) : `${formatNumber(start)} ~ ${formatNumber(end)}`;
+        const note = INFO_ADV_NOTES[end] || '';
+        const isV22 = end > 25000;
+        return { idx: idx + 1, rangeText, name: st.name, note, isV22 };
+    }).filter(r => {
+        if (!q) return true;
+        return (
+            r.rangeText.toLowerCase().includes(q) ||
+            r.rangeText.replace(/,/g, '').includes(q) ||
+            r.name.toLowerCase().includes(q) ||
+            r.note.toLowerCase().includes(q)
+        );
+    });
+
+    if (rows.length === 0) {
+        return banner + `<div class="info-empty">「${query}」에 해당하는 모험 진행도 구간이 없습니다.</div>`;
+    }
+
+    const trs = rows.map(r => `
+        <tr class="${r.isV22 ? 'adv-row-v22' : ''}">
+            <td class="adv-col-range">${highlightInfoText(r.rangeText, query)}</td>
+            <td class="adv-col-name">
+                ${r.isV22 ? '<span class="adv-v22-tag">v22</span>' : ''}
+                ${highlightInfoText(r.name, query)}
+            </td>
+            <td class="adv-col-note">${r.note ? highlightInfoText(r.note, query) : '-'}</td>
+        </tr>
+    `).join('');
+
+    return banner + `
+        <div class="info-adv-table-wrap">
+            <table class="info-adv-table">
+                <thead>
+                    <tr>
+                        <th style="width: 24%;">모험 진행도 구간</th>
+                        <th style="width: 28%;">단계명</th>
+                        <th style="width: 48%;">공략 / 비고</th>
+                    </tr>
+                </thead>
+                <tbody>${trs}</tbody>
+            </table>
+        </div>
+    `;
+}
+
 function renderInfoBodyOnly() {
     const bodyEl = document.getElementById('info-tab-body');
     if (!bodyEl) return;
@@ -4887,6 +5127,10 @@ function renderInfoBodyOnly() {
         bodyEl.innerHTML = buildInfoTitlesHtml(currentInfoSearch);
     } else if (currentInfoSubTab === 'books') {
         bodyEl.innerHTML = buildInfoBooksHtml(currentInfoSearch);
+    } else if (currentInfoSubTab === 'commands') {
+        bodyEl.innerHTML = buildInfoCommandsHtml(currentInfoSearch);
+    } else if (currentInfoSubTab === 'adventure') {
+        bodyEl.innerHTML = buildInfoAdventureHtml(currentInfoSearch);
     } else {
         bodyEl.innerHTML = buildInfoShardsHtml(currentInfoSearch);
     }
@@ -4923,6 +5167,7 @@ function renderInfoTab() {
     const totalTitles = INFO_TITLE_RECIPES.reduce((acc, s) => acc + s.items.length, 0);
     const totalBookPlaces = INFO_AWAKENING_BOOKS.length;
     const totalShards = INFO_CHAR_SHARDS.reduce((acc, s) => acc + s.shards.length, 0);
+    const totalCommands = INFO_COMMANDS.reduce((acc, s) => acc + s.items.length, 0);
 
     container.innerHTML = `
         <div class="info-dashboard">
@@ -4932,6 +5177,8 @@ function renderInfoTab() {
                     <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'titles' ? 'active' : ''}" data-subtab="titles" onclick="switchInfoSubTab('titles')">🏅 칭호 조합법 <b>${totalTitles}</b></button>
                     <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'books' ? 'active' : ''}" data-subtab="books" onclick="switchInfoSubTab('books')">📚 각성책 드랍처 <b>${totalBookPlaces}곳</b></button>
                     <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'shards' ? 'active' : ''}" data-subtab="shards" onclick="switchInfoSubTab('shards')">💎 캐릭터 조각 <b>${totalShards}종</b></button>
+                    <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'adventure' ? 'active' : ''}" data-subtab="adventure" onclick="switchInfoSubTab('adventure')">🗺️ 모험진행도 <b>${ADVENTURE_STAGES.length}</b></button>
+                    <button type="button" class="info-subtab-btn ${currentInfoSubTab === 'commands' ? 'active' : ''}" data-subtab="commands" onclick="switchInfoSubTab('commands')">⌨️ 명령어 <b>${totalCommands}</b></button>
                 </div>
                 <div class="info-search-box">
                     <span class="info-search-icon">🔍</span>

@@ -44,11 +44,11 @@ def _merge_meta(local_meta, remote_meta):
     merged.update(lm)
 
     # max_adventure & latest_map_version은 더 큰 값 유지
-    merged["max_adventure"] = max(int(lm.get("max_adventure") or 25000), int(rm.get("max_adventure") or 25000))
+    merged["max_adventure"] = max(int(lm.get("max_adventure") or 30000), int(rm.get("max_adventure") or 30000))
     def _vnum(v):
         m = re.search(r'(\d+)', str(v or ''))
-        return int(m.group(1)) if m else 21
-    merged["latest_map_version"] = f"V{max(21, _vnum(lm.get('latest_map_version')), _vnum(rm.get('latest_map_version')))}"
+        return int(m.group(1)) if m else 22
+    merged["latest_map_version"] = f"V{max(22, _vnum(lm.get('latest_map_version')), _vnum(rm.get('latest_map_version')))}"
 
     # allmax_history 병합
     am = {}
@@ -188,7 +188,8 @@ LINK_NAME_MAPPING = {
     46: '블루장군', 47: '브로리(전설)', 48: '버독', 49: '타레스', 50: '박테리안',
     51: '우마왕', 52: '팡', 53: '하야이드래곤', 54: '브로리(약해진)', 55: '아리',
     56: '파이크한', 57: '베이비', 58: '리루도', 59: '인조인간8호', 60: '심벌', 61: '유린',
-    62: '메탈 쿠우라', 63: '킹 베지터', 64: '로드 슬러그', 65: '블랙 오공', 66: '자마스'
+    62: '메탈 쿠우라', 63: '킹 베지터', 64: '로드 슬러그', 65: '블랙 오공', 66: '자마스',
+    67: '보자크', 68: '인조인간 21호', 69: '랭커 케일', 70: '케일(약해진)'
 }
 
 HERO_ALIASES = {
@@ -208,7 +209,11 @@ HERO_ALIASES = {
     "킹 베지터": ["킹 베지터", "킹베지터", "베지터왕"],
     "로드 슬러그": ["로드 슬러그", "로드슬러그", "슬러그"],
     "블랙 오공": ["블랙 오공", "블랙오공", "오공블랙"],
-    "자마스": ["자마스", "자미스", "합체자마스"]
+    "자마스": ["자마스", "자미스", "합체자마스"],
+    "보자크": ["보자크", "풀파워보자크"],
+    "인조인간 21호": ["인조인간 21호", "인조인간21호", "진마인21호", "마인21호", "21호"],
+    "랭커 케일": ["랭커 케일", "랭커케일"],
+    "케일(약해진)": ["케일(약해진)", "약해진케일", "케일"]
 }
 
 # 긴 별칭(손오반(어린), 킹베지터, 메탈쿠우라, 블랙오공 등)이 짧은 기본형보다 먼저 매칭되도록 정렬
@@ -249,6 +254,10 @@ def is_safe_hero_display_name(slot_id_int, disp_name):
     if slot_id_int == 47 and "약해진" in s:
         return False
     if slot_id_int == 54 and "약해진" not in s and "약브" not in s:
+        return False
+    if slot_id_int == 69 and "약해진" in s:
+        return False
+    if slot_id_int == 70 and "랭커" in s:
         return False
     return True
 
@@ -553,6 +562,8 @@ def get_logs():
                     break  # 한 페이지 실패 시 조회 중단, 이미 수집된 pages_data로 계속
             
             # 1. Collect all candidates from oldest to newest
+            latest_new_link_total = None
+            slot_new_links = {}
             for page_logs in reversed(pages_data):
                 # Reverse log entries inside each page to process oldest first
                 for item in reversed(page_logs):
@@ -566,6 +577,21 @@ def get_logs():
                         # Clean up HTML tags and get raw text
                         text_clean = re.sub(r"<br\s*/?>", "\n", loging_html)
                         text_clean = re.sub(r"<[^>]+>", "", text_clean).strip()
+
+                        # Extract v22 new link points (새 총 링크 / 새 영웅 링크)
+                        m_new_total = re.search(r"새\s*총\s*링크\s*:\s*([\d,]+)", text_clean)
+                        if m_new_total:
+                            try:
+                                latest_new_link_total = int(m_new_total.group(1).replace(",", ""))
+                            except Exception:
+                                pass
+                        new_hero_link_val = None
+                        m_new_hero = re.search(r"새\s*영웅\s*링크\s*:\s*([\d,]+)", text_clean)
+                        if m_new_hero:
+                            try:
+                                new_hero_link_val = int(m_new_hero.group(1).replace(",", ""))
+                            except Exception:
+                                pass
                         
                         # Extract friend name
                         friend_name = None
@@ -589,13 +615,14 @@ def get_logs():
                         # Extract hero name
                         hero_name = None
                         hero_display_name = None
+                        matched_slot_id = None
                         hero_match = re.search(r"영웅\s*:\s*Lv\d+\s*(?:\|c[0-9a-fA-F]{8})?(?:『영웅』|『용사』|『환상의 용사』)?(?:\|r)?\s*([^\n\r]+)", text_clean)
                         if hero_match:
                             hero_raw = hero_match.group(1).strip()
                             hero_raw = re.sub(r"\|c[0-9a-fA-F]{8}", "", hero_raw)
                             hero_raw = re.sub(r"\|r", "", hero_raw)
                             hero_raw = re.sub(r"『영웅』|『용사』|『환상의 용사』", "", hero_raw).strip()
-                            # 표시명: [] 기호를 고론로 삼아 공백 정희 (ex: "인조인간 16호[2차 각성]" → "인조인간 16호 2차 각성")
+                            # 표시명: [] 기호를 공백으로 정리 (ex: "인조인간 16호[2차 각성]" → "인조인간 16호 2차 각성")
                             display_raw = re.sub(r"\[", " ", hero_raw)
                             display_raw = re.sub(r"\]", "", display_raw)
                             hero_display_name = re.sub(r"\s+", " ", display_raw).strip()
@@ -606,7 +633,12 @@ def get_logs():
                             for slot_id, char_basic_name, norm_alias in ALL_HERO_MATCH_RULES:
                                 if norm_alias in hero_line:
                                     hero_name = char_basic_name
+                                    matched_slot_id = slot_id
                                     break
+
+                        if matched_slot_id and new_hero_link_val is not None:
+                            if is_safe_hero_display_name(matched_slot_id, hero_display_name):
+                                slot_new_links[matched_slot_id] = new_hero_link_val
                                     
                         if hero_name and friend_name:
                             candidates.append({
@@ -615,6 +647,11 @@ def get_logs():
                                 "friend_name": friend_name,
                                 "CreateDate": obj.get("CreateDate")
                             })
+
+            if latest_new_link_total is not None:
+                merged_data["NEW_LINK_TOTAL"] = latest_new_link_total
+            for sid, nval in slot_new_links.items():
+                merged_data[f"NEW_LINK_{sid}"] = nval
             
             # 2. Map candidates to corresponding slots
             for idx, cand in enumerate(candidates):
@@ -648,11 +685,11 @@ def get_logs():
         # ─────────────────────────────────────────────────────────────────────
         # 캐시 로드/업데이트/저장 및 버전별 최대 모험진행도 자동 학습
         # ─────────────────────────────────────────────────────────────────────
-        known_max_adventure = 25000
+        known_max_adventure = 30000
         try:
             cache = load_cache()
             meta_cache = cache.get("_meta", {}) if isinstance(cache.get("_meta"), dict) else {}
-            known_max_adventure = max(25000, int(meta_cache.get("max_adventure", 25000) or 25000))
+            known_max_adventure = max(30000, int(meta_cache.get("max_adventure", 30000) or 30000))
 
             # 정상 캐릭터 슬롯(d1 길이 97)에서 관측된 최고 모험진행도로 신버전 상한 자동 갱신
             for k_d1, raw_d1 in merged_data.items():
@@ -669,7 +706,7 @@ def get_logs():
                     if len(arr_d1) == 97 and (arr_d1[0] == "" or arr_d1[0].isdigit()):
                         try:
                             adv_val = int(arr_d1[16] or 0)
-                            if 25000 < adv_val <= 200000:
+                            if 30000 < adv_val <= 200000:
                                 if adv_val % 100 == 0 or (adv_val - 1) % 100 == 0:
                                     cand_cap = adv_val
                                 else:
@@ -754,37 +791,61 @@ def get_logs():
             user_point_history = user_ph
 
             nic_cache = cache.get(nicName, {})
+            if not isinstance(nic_cache, dict):
+                nic_cache = {}
+
+            # v22 새 총 링크 캐시 저장/복원
+            if "NEW_LINK_TOTAL" in merged_data and merged_data["NEW_LINK_TOTAL"] is not None:
+                nic_cache["_new_link_total"] = int(merged_data["NEW_LINK_TOTAL"])
+            elif isinstance(nic_cache.get("_new_link_total"), (int, float)):
+                merged_data["NEW_LINK_TOTAL"] = int(nic_cache["_new_link_total"])
 
             for key in list(merged_data.keys()):
                 if key.startswith("DATA1_"):
                     slot_str = key.split("_")[1]
                     fn_key = f"FRIEND_NAME_{slot_str}"
                     dn_key = f"HERO_DISPLAY_NAME_{slot_str}"
+                    nl_key = f"NEW_LINK_{slot_str}"
+                    existing_slot = nic_cache.get(slot_str) if isinstance(nic_cache.get(slot_str), dict) else {}
                     # 이번 로그에서 찾은 게 있으면 캐시 업데이트
                     if fn_key in merged_data:
                         disp_name = merged_data.get(dn_key, "")
                         if is_safe_hero_display_name(int(slot_str), disp_name):
-                            nic_cache[slot_str] = {
-                                "friend_name": merged_data[fn_key],
-                                "hero_display_name": disp_name
-                            }
+                            updated_slot = dict(existing_slot)
+                            updated_slot["friend_name"] = merged_data[fn_key]
+                            updated_slot["hero_display_name"] = disp_name
+                            nic_cache[slot_str] = updated_slot
+                            existing_slot = updated_slot
                     # 이번 로그에서 못 찾았지만 캐시에 있으면 캐시에서 보충
-                    elif slot_str in nic_cache:
-                        merged_data[fn_key] = nic_cache[slot_str]["friend_name"]
-                        disp_name = nic_cache[slot_str].get("hero_display_name")
+                    elif existing_slot.get("friend_name"):
+                        merged_data[fn_key] = existing_slot["friend_name"]
+                        disp_name = existing_slot.get("hero_display_name")
                         if disp_name and is_safe_hero_display_name(int(slot_str), disp_name):
                             merged_data[dn_key] = disp_name
 
+                    # v22 새 영웅 링크 캐시 저장/복원
+                    if nl_key in merged_data and merged_data[nl_key] is not None:
+                        updated_slot = dict(existing_slot)
+                        updated_slot["new_link"] = int(merged_data[nl_key])
+                        nic_cache[slot_str] = updated_slot
+                    elif isinstance(existing_slot.get("new_link"), (int, float)):
+                        merged_data[nl_key] = int(existing_slot["new_link"])
+
             # 캐시에 있지만 merged_data에 DATA1_이 없는 슬롯도 보충 (예: 슬롯 비활성화 상태)
             for slot_str, slot_data in nic_cache.items():
+                if not str(slot_str).isdigit() or not isinstance(slot_data, dict):
+                    continue
                 fn_key = f"FRIEND_NAME_{slot_str}"
                 dn_key = f"HERO_DISPLAY_NAME_{slot_str}"
+                nl_key = f"NEW_LINK_{slot_str}"
                 slot_id_val = int(slot_str)
                 if fn_key not in merged_data and slot_data.get("friend_name"):
                     merged_data[fn_key] = slot_data["friend_name"]
                 disp_name = slot_data.get("hero_display_name")
                 if dn_key not in merged_data and disp_name and is_safe_hero_display_name(slot_id_val, disp_name):
                     merged_data[dn_key] = disp_name
+                if nl_key not in merged_data and isinstance(slot_data.get("new_link"), (int, float)):
+                    merged_data[nl_key] = int(slot_data["new_link"])
 
             # 캐시 저장
             cache[nicName] = nic_cache
@@ -834,8 +895,8 @@ def get_allmax_history():
         }
     return jsonify({
         "success": True,
-        "latest_map_version": meta_cache.get("latest_map_version", "V21"),
-        "max_adventure": meta_cache.get("max_adventure", 25000),
+        "latest_map_version": meta_cache.get("latest_map_version", "V22"),
+        "max_adventure": max(30000, int(meta_cache.get("max_adventure", 30000) or 30000)),
         "gist_sync_enabled": _gist_enabled(),
         "users": allmax_hist
     })
