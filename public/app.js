@@ -5537,16 +5537,28 @@ function renderStorageTab() {
         return;
     }
 
-    // 캐릭터별 DBST_{slot} 보유 수량 계산
+    // 캐릭터별 DBST_{slot} 보유 수량 계산 (신규 67~70+ 슬롯 포함)
     const slotMap = {};
     chars.forEach(c => { slotMap[c.slotNum] = c; });
+    let maxSlot = 70;
+    chars.forEach(c => { if ((c.slotNum || 0) > maxSlot) maxSlot = c.slotNum; });
+    Object.keys(rawData).forEach(k => {
+        if (k.startsWith('DATA1_') || k.startsWith('DBST_')) {
+            const n = parseInt(k.split('_')[1], 10);
+            if (n > maxSlot) maxSlot = n;
+        }
+    });
+
     const allSlots = [];
-    for (let s = 1; s <= 66; s++) {
-        const parsed = parseCharStorageData(rawData[`DBST_${s}`] || '');
+    for (let s = 1; s <= maxSlot; s++) {
+        const charInfo = slotMap[s];
+        const rawDbst = rawData[`DBST_${s}`] || '';
+        // 67번 이후 신규 캐릭터는 소유(DATA1 또는 DBST 존재) 시 표시
+        if (s > 66 && !charInfo && !rawDbst) continue;
+        const parsed = parseCharStorageData(rawDbst);
         const cnt1 = parsed.tab1.filter(Boolean).length;
         const cnt2 = parsed.tab2.filter(Boolean).length;
         const totalItems = cnt1 + cnt2;
-        const charInfo = slotMap[s];
         const name = (charInfo && charInfo.name) || LINK_NAME_MAPPING[s] || `캐릭터 ${s}`;
         allSlots.push({ slotNum: s, name, hasChar: Boolean(charInfo), parsed, cnt1, cnt2, totalItems });
     }
@@ -5562,7 +5574,7 @@ function renderStorageTab() {
     const heroButtonsHtml = allSlots.map(h => {
         const isActive = h.slotNum === activeSlot.slotNum;
         const iconHtml = typeof getHeroIconHtml === 'function'
-            ? getHeroIconHtml(h.name, h.slotNum, 44)
+            ? getHeroIconHtml(h.name, h.slotNum, 38)
             : `<span>${h.slotNum}</span>`;
         const badgeHtml = h.totalItems > 0
             ? `<span class="storage-hero-cnt">${h.totalItems}</span>`
