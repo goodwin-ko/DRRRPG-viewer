@@ -19,7 +19,8 @@ def add_header(response):
     return response
 
 # ─── 영구 캐시 & GitHub Gist 공용 DB 동기화 ────────────────────────────
-CACHE_FILE = os.path.join(os.path.dirname(__file__), 'friend_cache.json')
+_BUNDLED_CACHE_FILE = os.path.join(os.path.dirname(__file__), 'friend_cache.json')
+CACHE_FILE = '/tmp/friend_cache.json' if os.environ.get('VERCEL') else _BUNDLED_CACHE_FILE
 GITHUB_TOKEN = os.environ.get('GITHUB_TOKEN', '').strip()
 GITHUB_GIST_ID = os.environ.get('GITHUB_GIST_ID', '').strip()
 GIST_META_FILENAME = os.environ.get('GIST_META_FILENAME', 'ddr_meta_history.json').strip() or 'ddr_meta_history.json'
@@ -138,9 +139,10 @@ def _push_meta_to_gist_async(meta_snapshot):
 
 def load_cache():
     cache = {}
-    if os.path.exists(CACHE_FILE):
+    src_file = CACHE_FILE if os.path.exists(CACHE_FILE) else (_BUNDLED_CACHE_FILE if os.path.exists(_BUNDLED_CACHE_FILE) else None)
+    if src_file:
         try:
-            with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+            with open(src_file, 'r', encoding='utf-8') as f:
                 cache = json.load(f)
         except Exception:
             cache = {}
