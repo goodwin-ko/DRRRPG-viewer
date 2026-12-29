@@ -1028,6 +1028,7 @@ const columnSections = {
     detail: document.getElementById('col-detail').closest('.grid-column'),
     equip: document.getElementById('col-equip').closest('.grid-column'),
     bag: document.getElementById('col-bag').closest('.grid-column'),
+    storage: document.getElementById('col-storage')?.closest('.grid-column'),
     attendance: document.getElementById('col-attendance')?.closest('.grid-column'),
     hell: document.getElementById('col-hell').closest('.grid-column'),
     db: document.getElementById('col-db').closest('.grid-column'),
@@ -2797,6 +2798,10 @@ async function fetchAndRenderLogs(nicName) {
         });
         const uniqueCharacters = Object.values(charactersBySlot);
         window.currentUserCharacters = uniqueCharacters;
+        window.currentRawData = result.data;
+        if (typeof renderStorageTab === 'function') {
+            renderStorageTab();
+        }
 
         // 맵 버전별 올맥스 배지 갱신 (신버전 기준)
         const latestVer = result.latest_map_version || 'V21';
@@ -3233,6 +3238,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 fetchAndRenderRankings('열정랭킹');
             } else if (category === 'tower-rank') {
                 fetchAndRenderRankings('무한탑랭킹');
+            } else if (category === 'storage') {
+                if (typeof window.renderStorageTab === 'function') {
+                    window.renderStorageTab();
+                }
             } else if (category === 'frame-equip') {
                 if (typeof window.renderFrameEquip === 'function') {
                     window.renderFrameEquip();
@@ -5435,3 +5444,201 @@ window.renderInfoTab = renderInfoTab;
 window.switchInfoSubTab = switchInfoSubTab;
 window.onInfoSearchInput = onInfoSearchInput;
 window.clearInfoSearch = clearInfoSearch;
+
+// ═══════════════════════════════════════════════════════
+//  공용창고 & 캐릭터 창고1·2 전용 탭 (배낭현황 오른쪽)
+// ═══════════════════════════════════════════════════════
+let selectedStorageSlot = 1;
+let selectedCharStorageSubTab = 1; // 1: 창고 1, 2: 창고 2
+
+function parseCharStorageData(rawStr) {
+    if (!rawStr || typeof rawStr !== 'string') {
+        return { unlocked: 12, tab1: Array(48).fill(null), tab2: Array(48).fill(null) };
+    }
+    const parts = rawStr.split(';');
+    const unlocked = parts.length >= 2 ? (parseInt(parts[1]) || 12) : 12;
+    const itemsStr = parts.length >= 3 ? parts.slice(2).join(';') : '';
+    const rawSlots = itemsStr ? itemsStr.split(',') : [];
+    const parseRange = (start, end) => {
+        const arr = [];
+        for (let i = start; i < end; i++) {
+            const entry = (rawSlots[i] || '').trim();
+            if (!entry || entry === '0') {
+                arr.push(null);
+            } else {
+                const [code, cntStr] = entry.split(':');
+                arr.push({ code: (code || '').trim(), count: parseInt(cntStr) || 0 });
+            }
+        }
+        return arr;
+    };
+    return {
+        unlocked,
+        tab1: parseRange(0, 48),
+        tab2: parseRange(48, 96)
+    };
+}
+
+function getStorageItemDisplayName(code) {
+    if (!code) return '-';
+    if (typeof window.formatSharedItemName === 'function') {
+        return window.formatSharedItemName(code);
+    }
+    return `공용 아이템 (${code})`;
+}
+
+function renderStorageSlotsGridHtml(slots, unlocked, emptyHintPrefix, lastWho) {
+    let usedCount = 0;
+    const cellsHtml = slots.map((item, idx) => {
+        const isUnlocked = idx < unlocked;
+        if (!isUnlocked) {
+            return `<div class="inv-slot shared-slot locked" title="잠긴 슬롯 (#${idx + 1})"><span class="slot-num">${idx + 1}</span></div>`;
+        }
+        if (item) {
+            usedCount++;
+            const displayName = getStorageItemDisplayName(item.code);
+            const shortLbl = displayName.length > 7 ? displayName.slice(0, 7) + '…' : displayName;
+            const cntText = item.count === 0
+                ? '소지'
+                : (item.count >= 10000 ? (item.count / 1000).toFixed(1) + 'k' : formatNumber(item.count));
+            const titleText = `[${emptyHintPrefix} #${idx + 1}]\n${displayName}\n코드: ${item.code}\n수량: ${item.count === 0 ? '소지' : formatNumber(item.count) + '개'}${lastWho ? `\n최근 저장: ${lastWho}` : ''}`.replace(/"/g, '&quot;');
+            return `
+                <div class="inv-slot shared-slot has-item shared-has-item" title="${titleText}">
+                    <div class="shared-item-box">
+                        <span class="shared-item-code">${item.code}</span>
+                        <span class="shared-item-name">${shortLbl}</span>
+                        <span class="shared-item-cnt">${item.count === 0 ? cntText : '×' + cntText}</span>
+                    </div>
+                </div>`;
+        }
+        return `<div class="inv-slot shared-slot"><span class="slot-num">${idx + 1}</span></div>`;
+    }).join('');
+    return { cellsHtml, usedCount };
+}
+
+function selectStorageHero(slotNum) {
+    selectedStorageSlot = parseInt(slotNum) || 1;
+    renderStorageTab();
+}
+
+function switchCharStorageSubTab(tabIdx) {
+    selectedCharStorageSubTab = (tabIdx === 2) ? 2 : 1;
+    renderStorageTab();
+}
+
+function renderStorageTab() {
+    const container = document.getElementById('col-storage');
+    if (!container) return;
+    const rawData = window.currentRawData || {};
+    const chars = window.currentUserCharacters || [];
+
+    if (Object.keys(rawData).length === 0) {
+        container.innerHTML = '<div class="empty-placeholder">유저를 조회하면 창고 현황이 표시됩니다</div>';
+        return;
+    }
+
+    // 캐릭터별 DBST_{slot} 보유 수량 계산
+    const slotMap = {};
+    chars.forEach(c => { slotMap[c.slotNum] = c; });
+    const allSlots = [];
+    for (let s = 1; s <= 66; s++) {
+        const parsed = parseCharStorageData(rawData[`DBST_${s}`] || '');
+        const cnt1 = parsed.tab1.filter(Boolean).length;
+        const cnt2 = parsed.tab2.filter(Boolean).length;
+        const totalItems = cnt1 + cnt2;
+        const charInfo = slotMap[s];
+        const name = (charInfo && charInfo.name) || LINK_NAME_MAPPING[s] || `캐릭터 ${s}`;
+        allSlots.push({ slotNum: s, name, hasChar: Boolean(charInfo), parsed, cnt1, cnt2, totalItems });
+    }
+
+    // 현재 선택된 슬롯이 데이터 없으면 아이템 있는 첫 캐릭터 선택
+    const curValid = allSlots.find(x => x.slotNum === selectedStorageSlot);
+    if (!curValid || (curValid.totalItems === 0 && !rawData[`DBST_${selectedStorageSlot}`])) {
+        const firstWithItem = allSlots.find(x => x.totalItems > 0);
+        if (firstWithItem) selectedStorageSlot = firstWithItem.slotNum;
+    }
+
+    const activeSlot = allSlots.find(x => x.slotNum === selectedStorageSlot) || allSlots[0];
+    const heroButtonsHtml = allSlots.map(h => {
+        const isActive = h.slotNum === activeSlot.slotNum;
+        const iconHtml = typeof getHeroIconHtml === 'function'
+            ? getHeroIconHtml(h.name, h.slotNum, 44)
+            : `<span>${h.slotNum}</span>`;
+        const badgeHtml = h.totalItems > 0
+            ? `<span class="storage-hero-cnt">${h.totalItems}</span>`
+            : '';
+        return `
+            <button type="button" class="storage-hero-btn ${isActive ? 'active' : ''} ${h.totalItems > 0 ? 'has-items' : 'is-empty'}" onclick="selectStorageHero(${h.slotNum})" title="${h.name} (창고1: ${h.cnt1} / 창고2: ${h.cnt2})">
+                ${iconHtml}
+                <span class="storage-hero-name">${h.name}</span>
+                ${badgeHtml}
+            </button>`;
+    }).join('');
+
+    const charSlots = selectedCharStorageSubTab === 2 ? activeSlot.parsed.tab2 : activeSlot.parsed.tab1;
+    const charRes = renderStorageSlotsGridHtml(
+        charSlots,
+        activeSlot.parsed.unlocked,
+        `${activeSlot.name} 창고${selectedCharStorageSubTab}`,
+        ''
+    );
+
+    const sharedParsed = (typeof window.parseSharedStorageData === 'function')
+        ? window.parseSharedStorageData(rawData['DBST_C'] || '')
+        : { unlocked: 24, slots: Array(48).fill(null) };
+    const sharedLastWho = rawData['DBST_C_W'] || '';
+    const sharedRes = renderStorageSlotsGridHtml(
+        sharedParsed.slots,
+        sharedParsed.unlocked,
+        '공용창고',
+        sharedLastWho
+    );
+
+    const activeHeroIcon = typeof getHeroIconHtml === 'function'
+        ? getHeroIconHtml(activeSlot.name, activeSlot.slotNum, 32)
+        : '';
+
+    container.innerHTML = `
+        <div class="storage-layout">
+            <aside class="storage-hero-sidebar" title="캐릭터를 선택해 창고1·창고2를 확인하세요">
+                <div class="storage-sidebar-title">캐릭터 선택</div>
+                <div class="storage-hero-list">${heroButtonsHtml}</div>
+            </aside>
+            <div class="storage-panels-grid">
+                <div class="storage-panel">
+                    <div class="storage-panel-header">
+                        <div class="storage-panel-title-wrap">
+                            ${activeHeroIcon}
+                            <div>
+                                <div class="storage-panel-title">${activeSlot.name} 개인 창고</div>
+                                <div class="storage-panel-sub">캐릭터별 보관함 (${charRes.usedCount} / ${activeSlot.parsed.unlocked}칸)</div>
+                            </div>
+                        </div>
+                        <div class="storage-subtabs">
+                            <button type="button" class="storage-subtab-btn ${selectedCharStorageSubTab === 1 ? 'active' : ''}" onclick="switchCharStorageSubTab(1)">창고 1 <b>${activeSlot.cnt1}</b></button>
+                            <button type="button" class="storage-subtab-btn ${selectedCharStorageSubTab === 2 ? 'active' : ''}" onclick="switchCharStorageSubTab(2)">창고 2 <b>${activeSlot.cnt2}</b></button>
+                        </div>
+                    </div>
+                    <div class="inv-grid storage-grid-6">${charRes.cellsHtml}</div>
+                </div>
+                <div class="storage-panel storage-panel-shared">
+                    <div class="storage-panel-header">
+                        <div class="storage-panel-title-wrap">
+                            <span class="storage-shared-icon">📦</span>
+                            <div>
+                                <div class="storage-panel-title">공용 (계정 공용창고)</div>
+                                <div class="storage-panel-sub">${sharedLastWho ? `최근 저장: ${sharedLastWho} · ` : ''}${sharedRes.usedCount} / ${sharedParsed.unlocked}칸</div>
+                            </div>
+                        </div>
+                        <span class="storage-shared-pill">전 캐릭터 공유</span>
+                    </div>
+                    <div class="inv-grid storage-grid-6">${sharedRes.cellsHtml}</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+window.renderStorageTab = renderStorageTab;
+window.selectStorageHero = selectStorageHero;
+window.switchCharStorageSubTab = switchCharStorageSubTab;
