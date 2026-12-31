@@ -8,6 +8,16 @@
 
 const PATCH_NOTES = [
     {
+        version: "v1.8.5",
+        date: "2026-12-31",
+        title: "유저랭킹 1~50위 전수 대조를 통한 배낭·창고 아이템 422종 대규모 매핑 업데이트",
+        isLatest: true,
+        changes: [
+            { type: "feat", text: "유저랭킹 1~50위 데이터를 전수 검증하여 배낭현황(ITEM_MAPPING) 누락 161종 추가 및 오매핑 27종 교정" },
+            { type: "feat", text: "창고·공용창고(SHARED_CODE_NAMES) 4자리 코드 233종 신규 추가 및 오매핑 1종(I1AR: 초사이어인4 - 브로리[조각]) 교정으로 총 352종 완벽 매핑" }
+        ]
+    },
+    {
         version: "v1.8.4",
         date: "2026-12-31",
         title: "공용창고 탭 아이템 실시간 검색 및 일치 캐릭터 자동 하이라이트 기능 추가",
