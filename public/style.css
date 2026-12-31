@@ -7756,6 +7756,39 @@ span.stat-value.stat-val-maxed {
     gap: 6px !important;
 }
 
+.inv-slot.shared-slot.storage-slot-matched {
+    border-color: #ffd700 !important;
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.55), inset 0 0 10px rgba(255, 215, 0, 0.22) !important;
+    transform: translateY(-1px);
+}
+
+.inv-slot.shared-slot.storage-slot-dimmed {
+    opacity: 0.22;
+}
+
+.storage-hero-btn.storage-hero-matched {
+    border-color: #ffd700;
+    background: rgba(255, 215, 0, 0.14);
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.28);
+}
+
+.storage-hero-btn.storage-hero-dimmed {
+    opacity: 0.25;
+}
+
+.storage-hero-match-cnt {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    background: #00e5ff;
+    color: #0b1020;
+    font-size: 0.62rem;
+    font-weight: 900;
+    padding: 0 4px;
+    border-radius: 999px;
+    line-height: 1.3;
+}
+
 @media (max-width: 1100px) {
     .storage-panels-grid {
         grid-template-columns: 1fr;

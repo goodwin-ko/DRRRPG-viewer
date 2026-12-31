@@ -5473,6 +5473,29 @@ window.clearInfoSearch = clearInfoSearch;
 // ═══════════════════════════════════════════════════════
 let selectedStorageSlot = 1;
 let selectedCharStorageSubTab = 1; // 1: 창고 1, 2: 창고 2
+let storageSearchQuery = '';
+let storageOnlyMatched = false;
+
+function onStorageSearchInput(val) {
+    storageSearchQuery = (val || '').trim();
+    const clearBtn = document.getElementById('storage-search-clear');
+    if (clearBtn) clearBtn.style.display = storageSearchQuery ? 'inline-flex' : 'none';
+    renderStorageTab(true);
+}
+
+function clearStorageSearch() {
+    storageSearchQuery = '';
+    const inp = document.getElementById('storage-search-input');
+    if (inp) inp.value = '';
+    const clearBtn = document.getElementById('storage-search-clear');
+    if (clearBtn) clearBtn.style.display = 'none';
+    renderStorageTab(false);
+}
+
+function toggleStorageOnlyMatched(checked) {
+    storageOnlyMatched = Boolean(checked);
+    renderStorageTab(false);
+}
 
 function parseCharStorageData(rawStr) {
     if (!rawStr || typeof rawStr !== 'string') {
@@ -5510,23 +5533,35 @@ function getStorageItemDisplayName(code) {
     return `공용 아이템 (${code})`;
 }
 
-function renderStorageSlotsGridHtml(slots, unlocked, emptyHintPrefix, lastWho) {
+function isStorageItemMatched(item, queryLower) {
+    if (!item || !queryLower) return false;
+    const displayName = getStorageItemDisplayName(item.code).toLowerCase();
+    return displayName.includes(queryLower) || (item.code || '').toLowerCase().includes(queryLower);
+}
+
+function renderStorageSlotsGridHtml(slots, unlocked, emptyHintPrefix, lastWho, queryLower, onlyMatched) {
     let usedCount = 0;
+    let matchCount = 0;
     const cellsHtml = slots.map((item, idx) => {
         const isUnlocked = idx < unlocked;
         if (!isUnlocked) {
+            if (queryLower && onlyMatched) return '';
             return `<div class="inv-slot shared-slot locked" title="잠긴 슬롯 (#${idx + 1})"><span class="slot-num">${idx + 1}</span></div>`;
         }
         if (item) {
             usedCount++;
+            const matched = isStorageItemMatched(item, queryLower);
+            if (matched) matchCount++;
+            if (queryLower && onlyMatched && !matched) return '';
             const displayName = getStorageItemDisplayName(item.code);
             const shortLbl = displayName.length > 7 ? displayName.slice(0, 7) + '…' : displayName;
             const cntText = item.count === 0
                 ? '소지'
                 : (item.count >= 10000 ? (item.count / 1000).toFixed(1) + 'k' : formatNumber(item.count));
             const titleText = `[${emptyHintPrefix} #${idx + 1}]\n${displayName}\n코드: ${item.code}\n수량: ${item.count === 0 ? '소지' : formatNumber(item.count) + '개'}${lastWho ? `\n최근 저장: ${lastWho}` : ''}`.replace(/"/g, '&quot;');
+            const matchCls = queryLower ? (matched ? ' storage-slot-matched' : ' storage-slot-dimmed') : '';
             return `
-                <div class="inv-slot shared-slot has-item shared-has-item" title="${titleText}">
+                <div class="inv-slot shared-slot has-item shared-has-item${matchCls}" title="${titleText}">
                     <div class="shared-item-box">
                         <span class="shared-item-code">${item.code}</span>
                         <span class="shared-item-name">${shortLbl}</span>
@@ -5534,9 +5569,10 @@ function renderStorageSlotsGridHtml(slots, unlocked, emptyHintPrefix, lastWho) {
                     </div>
                 </div>`;
         }
+        if (queryLower && onlyMatched) return '';
         return `<div class="inv-slot shared-slot"><span class="slot-num">${idx + 1}</span></div>`;
     }).join('');
-    return { cellsHtml, usedCount };
+    return { cellsHtml: cellsHtml || '<div class="empty-placeholder" style="grid-column:1/-1;padding:18px;">일치하는 아이템이 없습니다</div>', usedCount, matchCount };
 }
 
 function selectStorageHero(slotNum) {
@@ -5549,14 +5585,17 @@ function switchCharStorageSubTab(tabIdx) {
     renderStorageTab();
 }
 
-function renderStorageTab() {
+function renderStorageTab(autoSelectOnSearch = false) {
     const container = document.getElementById('col-storage');
     if (!container) return;
     const rawData = window.currentRawData || {};
     const chars = window.currentUserCharacters || [];
+    const queryLower = (storageSearchQuery || '').toLowerCase();
+    const countEl = document.getElementById('storage-search-result-count');
 
     if (Object.keys(rawData).length === 0) {
         container.innerHTML = '<div class="empty-placeholder">유저를 조회하면 창고 현황이 표시됩니다</div>';
+        if (countEl) countEl.textContent = '';
         return;
     }
 
@@ -5573,6 +5612,7 @@ function renderStorageTab() {
     });
 
     const allSlots = [];
+    let totalCharMatches = 0;
     for (let s = 1; s <= maxSlot; s++) {
         const charInfo = slotMap[s];
         const rawDbst = rawData[`DBST_${s}`] || '';
@@ -5582,28 +5622,52 @@ function renderStorageTab() {
         const cnt1 = parsed.tab1.filter(Boolean).length;
         const cnt2 = parsed.tab2.filter(Boolean).length;
         const totalItems = cnt1 + cnt2;
+        const match1 = queryLower ? parsed.tab1.filter(it => isStorageItemMatched(it, queryLower)).length : 0;
+        const match2 = queryLower ? parsed.tab2.filter(it => isStorageItemMatched(it, queryLower)).length : 0;
+        const matchTotal = match1 + match2;
+        totalCharMatches += matchTotal;
         const name = (charInfo && charInfo.name) || LINK_NAME_MAPPING[s] || `캐릭터 ${s}`;
-        allSlots.push({ slotNum: s, name, hasChar: Boolean(charInfo), parsed, cnt1, cnt2, totalItems });
+        allSlots.push({ slotNum: s, name, hasChar: Boolean(charInfo), parsed, cnt1, cnt2, totalItems, match1, match2, matchTotal });
     }
 
-    // 현재 선택된 슬롯이 데이터 없으면 아이템 있는 첫 캐릭터 선택
-    const curValid = allSlots.find(x => x.slotNum === selectedStorageSlot);
-    if (!curValid || (curValid.totalItems === 0 && !rawData[`DBST_${selectedStorageSlot}`])) {
-        const firstWithItem = allSlots.find(x => x.totalItems > 0);
+    const visibleSlots = (queryLower && storageOnlyMatched)
+        ? allSlots.filter(x => x.matchTotal > 0)
+        : allSlots;
+
+    // 검색 시 매칭되는 캐릭터 자동 포커스 / 일반 시 아이템 있는 첫 캐릭터 선택
+    const curValid = visibleSlots.find(x => x.slotNum === selectedStorageSlot);
+    if (queryLower && autoSelectOnSearch) {
+        if (!curValid || curValid.matchTotal === 0) {
+            const firstMatch = visibleSlots.find(x => x.matchTotal > 0);
+            if (firstMatch) selectedStorageSlot = firstMatch.slotNum;
+        }
+    } else if (!curValid || (!queryLower && curValid.totalItems === 0 && !rawData[`DBST_${selectedStorageSlot}`])) {
+        const firstWithItem = visibleSlots.find(x => x.totalItems > 0);
         if (firstWithItem) selectedStorageSlot = firstWithItem.slotNum;
     }
 
-    const activeSlot = allSlots.find(x => x.slotNum === selectedStorageSlot) || allSlots[0];
-    const heroButtonsHtml = allSlots.map(h => {
-        const isActive = h.slotNum === activeSlot.slotNum;
+    const activeSlot = visibleSlots.find(x => x.slotNum === selectedStorageSlot) || visibleSlots[0] || allSlots[0];
+    if (queryLower && autoSelectOnSearch && activeSlot) {
+        if (selectedCharStorageSubTab === 1 && activeSlot.match1 === 0 && activeSlot.match2 > 0) {
+            selectedCharStorageSubTab = 2;
+        } else if (selectedCharStorageSubTab === 2 && activeSlot.match2 === 0 && activeSlot.match1 > 0) {
+            selectedCharStorageSubTab = 1;
+        }
+    }
+
+    const heroButtonsHtml = (visibleSlots.length > 0 ? visibleSlots : allSlots).map(h => {
+        const isActive = activeSlot && h.slotNum === activeSlot.slotNum;
         const iconHtml = typeof getHeroIconHtml === 'function'
             ? getHeroIconHtml(h.name, h.slotNum, 38)
             : `<span>${h.slotNum}</span>`;
-        const badgeHtml = h.totalItems > 0
-            ? `<span class="storage-hero-cnt">${h.totalItems}</span>`
+        const badgeHtml = queryLower
+            ? (h.matchTotal > 0 ? `<span class="storage-hero-match-cnt">${h.matchTotal}</span>` : '')
+            : (h.totalItems > 0 ? `<span class="storage-hero-cnt">${h.totalItems}</span>` : '');
+        const matchCls = queryLower
+            ? (h.matchTotal > 0 ? ' storage-hero-matched' : ' storage-hero-dimmed')
             : '';
         return `
-            <button type="button" class="storage-hero-btn ${isActive ? 'active' : ''} ${h.totalItems > 0 ? 'has-items' : 'is-empty'}" onclick="selectStorageHero(${h.slotNum})" title="${h.name} (창고1: ${h.cnt1} / 창고2: ${h.cnt2})">
+            <button type="button" class="storage-hero-btn ${isActive ? 'active' : ''} ${h.totalItems > 0 ? 'has-items' : 'is-empty'}${matchCls}" onclick="selectStorageHero(${h.slotNum})" title="${h.name} (창고1: ${h.cnt1} / 창고2: ${h.cnt2})">
                 ${iconHtml}
                 <span class="storage-hero-name">${h.name}</span>
                 ${badgeHtml}
@@ -5615,7 +5679,9 @@ function renderStorageTab() {
         charSlots,
         activeSlot.parsed.unlocked,
         `${activeSlot.name} 창고${selectedCharStorageSubTab}`,
-        ''
+        '',
+        queryLower,
+        storageOnlyMatched
     );
 
     const sharedParsed = (typeof window.parseSharedStorageData === 'function')
@@ -5626,8 +5692,16 @@ function renderStorageTab() {
         sharedParsed.slots,
         sharedParsed.unlocked,
         '공용창고',
-        sharedLastWho
+        sharedLastWho,
+        queryLower,
+        storageOnlyMatched
     );
+
+    if (countEl) {
+        countEl.textContent = queryLower
+            ? `캐릭터 창고 ${totalCharMatches}칸 · 공용창고 ${sharedRes.matchCount}칸`
+            : '';
+    }
 
     const activeHeroIcon = typeof getHeroIconHtml === 'function'
         ? getHeroIconHtml(activeSlot.name, activeSlot.slotNum, 32)
@@ -5677,3 +5751,6 @@ function renderStorageTab() {
 window.renderStorageTab = renderStorageTab;
 window.selectStorageHero = selectStorageHero;
 window.switchCharStorageSubTab = switchCharStorageSubTab;
+window.onStorageSearchInput = onStorageSearchInput;
+window.clearStorageSearch = clearStorageSearch;
+window.toggleStorageOnlyMatched = toggleStorageOnlyMatched;
